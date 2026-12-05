@@ -86,7 +86,8 @@ main{max-width:720px;margin:0 auto;padding:12px max(3vw,10px)}
 .segs .tm{font:700 20px/1 "Barlow Condensed";white-space:nowrap}
 .segs .tx b{font-weight:600}
 .segs .tx small{display:block;color:var(--mute);font-size:13px}
-.segs .tr{font:700 15px "Barlow Condensed";white-space:nowrap}
+.segs .tr{font:700 15px "Barlow Condensed";white-space:nowrap;text-align:right}
+.segs .tr .siv{display:block;font:500 11px "Barlow Condensed";color:var(--mute);margin-top:1px}
 .segs li.pz{color:var(--mute);font-size:14px;padding:5px 0}
 .segs li.pz.ref{color:var(--ok);font-weight:600}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
@@ -807,7 +808,7 @@ function renderDia() {
       const ln = E.linea(s), sv = sivDe(s);
       const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? 'De viajero' : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
       const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
-      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${sv && sv.siv ? ' · SIV <b>'+esc(sv.siv)+'</b>' : ''}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : '') : esc(s.tipo)}</span></li>`;
+      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : '')+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
     });
     h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
