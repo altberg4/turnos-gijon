@@ -850,7 +850,7 @@ function renderDat() {
   const gs = graficos();
   let h = `<div class="card"><h3>Tu perfil</h3>
     <label class="f" for="pnom">Nombre tal como sale en los asignas</label><input id="pnom" type="text" value="${esc(S.perfil.nombre)}" placeholder="APELLIDOS, NOMBRE" autocomplete="off">
-    <label class="f" for="pmat">Matrícula</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">${SOLO ? `
+    <label class="f" for="pmat">Matrícula</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">${SOLO || Store.puedeCompartir ? `
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
@@ -1014,17 +1014,19 @@ async function importarAsigna(file) {
   }
   let lim = 3;
   try { const L = await sample.limits(); if (L && L.images === false) { log('Aquí no se pueden enviar imágenes a Claude. Pon la clave a mano con "Cambiar turno".'); return; } if (L && typeof L.maxImages === 'number') lim = Math.max(1, Math.min(4, L.maxImages)); } catch {}
-  const encontrados = {}, fechasVistas = new Set();
+  const encontrados = {}, fechasVistas = new Set(), todas = [];
   for (let i = 0; i < imgs.length; i += lim) {
     const lote = imgs.slice(i, i + lim);
     log(`Leyendo páginas ${i+1}–${i+lote.length}…`);
     const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y su matrícula. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
 Busca SOLO la fila de: nombre "${S.perfil.nombre}"${S.perfil.matricula ? `, matrícula ${S.perfil.matricula}` : ''}.
-Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío. No inventes datos; si un número no se lee, pon "?".`;
+Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío.
+Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya): [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","matricula":"1234567"}]. Omite las filas con matrícula 000000 o sin nombre. Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
     try {
       const res = await sample.json(prompt, { images: lote, modelTier: 'complex' });
       (res.fechas || []).forEach(f => fechasVistas.add(f));
       for (const fl of (res.filas || [])) if (fl && fl.fecha && fl.clave) encontrados[fl.fecha] = fl;
+      for (const fl of (res.todas || [])) if (fl && fl.fecha && fl.clave && fl.matricula && !/^0+$/.test(String(fl.matricula))) todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre || ''), matricula: String(fl.matricula) });
     } catch (e) {
       log('No he podido leer estas páginas (' + (e && (e.code || e.message) || 'error') + ').');
       if (e && e.code === 'not_granted') return;
@@ -1033,6 +1035,7 @@ Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabec
     prog(0.3 + (i + lote.length) / imgs.length * 0.7);
   }
   aplicarAsigna(encontrados, fechasVistas, 'el asigna');
+  if (todas.length) publicarSemanal(file.name, [...fechasVistas].sort(), todas).catch(e => log('No se pudo dejar el semanal para los compañeros (' + (e && (e.code || e.message) || 'error') + ').'));
 }
 
 function aplicarAsigna(encontrados, fechasVistas, det) {
@@ -1112,6 +1115,22 @@ async function recibirSemanal(silencioso) {
   Store.guardar();
   if (silencioso && total && vista !== 'dat') render();
 }
+/* publicar (versión de Claude): guarda la tabla cifrada en compartido/semanal; una tarea la copia a GitHub */
+async function publicarSemanal(nombre, fechas, filas) {
+  if (SOLO || !Store.db || !Store.puedeCompartir) return;
+  if (!S.perfil.grupo) { log('Para que les llegue a tus compañeros, pon la contraseña de grupo en tu perfil y vuelve a cargar el semanal.'); return; }
+  const id = fechas.length ? fechas[0] + '_' + fechas[fechas.length - 1] : nombre;
+  const fmt = f => f.split('-').reverse().slice(0, 2).join('/');
+  const ref = Store.db.doc('compartido/semanal');
+  let semanas = [];
+  try { const d = await ref.get(); if (d.exists && d.data().cifrado) semanas = (await descifrarGrupo(JSON.parse(d.data().cifrado), S.perfil.grupo)).semanas || []; } catch {}
+  semanas = semanas.filter(w => w.id !== id);
+  semanas.push({ id, titulo: fechas.length ? `del ${fmt(fechas[0])} al ${fmt(fechas[fechas.length - 1])}` : nombre, emitido: new Date().toISOString(), fechas, filas });
+  semanas = semanas.sort((a, b) => a.id < b.id ? -1 : 1).slice(-8);
+  const env = await cifrarGrupo({ semanas }, S.perfil.grupo);
+  await ref.set({ cifrado: JSON.stringify(env), actualizado: new Date().toISOString() });
+  log(`Semanal ${id} guardado para los compañeros (${filas.length} filas). Les llegará en la próxima copia a la web.`);
+}
 
 
 /* ---------- eventos ---------- */
@@ -1132,7 +1151,7 @@ document.addEventListener('click', async e => {
   if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
   if (a === 'deshacer') { const r = S.dias[sel]; S.dias[sel] = { ...r, ...r.anterior, anterior: null }; S.cambios.push({ fecha: sel, de: r.codigo, a: r.anterior.codigo || '', motivo: 'Deshecho', ts: Date.now() }); Store.guardar(); render(); }
-  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), ...(SOLO ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
+  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
   if (a === 'copiar') { try { await navigator.clipboard.writeText(JSON.stringify({ perfil: S.perfil, dias: S.dias, cambios: S.cambios })); t.textContent = 'Copiado'; } catch { t.textContent = 'No se pudo copiar'; } }
@@ -1370,7 +1389,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'exd' || e.target.id === 'exh') { EXP.plan = null; renderExport(); }
 });
 
-window.__T = { S, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
+window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
 Store.init().then(() => { if (SOLO && S.perfil.grupo) recibirSemanal(true); });
 }
 
