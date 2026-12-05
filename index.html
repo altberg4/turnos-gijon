@@ -772,7 +772,7 @@ function renderDia() {
     </div>`;
     h += timeline(t, an);
     h += '<ul class="segs">';
-    h += `<li><span class="tm">${esc(t.pres)}</span><span class="tx"><b>Presentación</b> en ${esc(E.ST_NAME[t.segs[0].orig]||t.segs[0].orig)}<small>${t.segs[0].encender?'Toma larga: enciendes el tren':'Toma corta: coges el tren de un compañero'}</small></span><span></span></li>`;
+    h += `<li><span class="tm">${esc(t.pres)}</span><span class="tx"><b>Presentación</b> en ${esc(E.ST_NAME[t.segs[0].orig]||t.segs[0].orig)}<small>Toma</small></span><span></span></li>`;
     t.segs.forEach((s, i) => {
       if (i > 0) {
         const p = an.pausas.find(p => E.fmt(p.hasta) === s.dep && p.est === s.orig);
