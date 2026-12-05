@@ -184,6 +184,10 @@ textarea{min-height:70px}
 .resl .hr{font:500 13px "Barlow Condensed";color:var(--mute)}
 .resl li.yo{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:6px}
 
+.tema{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.tema span{display:inline-flex;align-items:center;justify-content:center;width:44px;height:36px;border-radius:999px;color:var(--mute);pointer-events:none}
+.tema span.on{background:var(--brand);color:var(--onbrand)}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -913,7 +917,7 @@ function renderDat() {
   h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
-  h += `<div class="card"><h3>Apariencia</h3><p class="note">${S.perfil.tema === 'pastel' ? 'Modo claro, con colores suaves.' : 'Modo morado (claro u oscuro según el móvil).'}</p><div class="acts"><button class="btn p" data-a="tema">${S.perfil.tema === 'pastel' ? 'Volver al modo morado' : 'Cambiar a modo claro'}</button></div></div>`;
+  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button></div>`;
   h += `<div class="card"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}</p><div class="acts"><button class="btn" data-a="copiar">Copiar datos</button><button class="btn" data-a="pegar">Pegar datos</button><button class="btn" data-a="borrar">Borrar mis días</button></div></div>`;
   $('#v-dat').innerHTML = h;
   renderExport();
