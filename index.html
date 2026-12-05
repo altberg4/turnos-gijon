@@ -18,10 +18,15 @@ LAYOUT: barra superior con mes, contenido a una columna (máx. 720px), pestañas
 */
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f1f3,#141013);--card:light-dark(#ffffff,#211a20);--ink:light-dark(#1d1320,#f2ecf1);--mute:light-dark(#6d6070,#a99ca8);
---line:light-dark(#e2dae0,#352b33);--brand:#3b1235;--brand2:light-dark(#5a1d51,#8a3b7e);--acc:#ffcf3f;
+--line:light-dark(#e2dae0,#352b33);--brand:#3b1235;--brand2:light-dark(#5a1d51,#8a3b7e);--acc:#ffcf3f;--onbrand:#fff;--ibg:rgba(255,255,255,.12);
 --la:#d7141a;--ov:#0b3f8c;--cu:#1a8fd0;--ok:light-dark(#1d7a46,#4fc282);--warn:light-dark(#b45309,#f0a646);--bad:light-dark(#c0262d,#ff6b70);
 --desc:light-dark(#e7f1ea,#1b2b21);--dd:light-dark(#eef4e9,#1f2a1a);--va:light-dark(#fff3c4,#3a3112);--jt:light-dark(#ececec,#2a2a2a);--mil:light-dark(#f6ecf5,#2c1b2a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-tema=pastel]{color-scheme:light;
+--bg:#f6f3f8;--card:#fffdfe;--ink:#38323f;--mute:#857d8e;--line:#e9e3ee;--brand:#e3d9ef;--brand2:#9b86c4;--acc:#f7e3a1;--onbrand:#3d3350;--ibg:rgba(61,51,80,.08);
+--la:#e48a8f;--ov:#87a3d8;--cu:#94cbe6;--ok:#5f9f7c;--warn:#bf8442;--bad:#cf6a70;
+--desc:#eaf4ee;--dd:#f0f6ea;--va:#fdf3d3;--jt:#f1eff2;--mil:#f5eef8}
+:root[data-tema=pastel] .fr-M{background:#fbe9b5;color:#5a4614}:root[data-tema=pastel] .fr-I{background:#f8d2b4;color:#5a3418}:root[data-tema=pastel] .fr-T{background:#c9cdf0;color:#2d3270}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 html{background:var(--brand)}
@@ -30,11 +35,11 @@ h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:0
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.top{background:var(--brand);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px) 14px;position:sticky;top:0;z-index:5}
+.top{background:var(--brand);color:var(--onbrand);padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px) 14px;position:sticky;top:0;z-index:5}
 .top .row{display:flex;align-items:center;gap:8px;max-width:720px;margin:0 auto}
 .top h1{font-size:28px;line-height:1.05;margin:0;flex:1;font-weight:600}
 .top small{display:block;font:500 13px Barlow;opacity:.8}
-.ib{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:12px;min-width:44px;height:44px;font-size:20px}
+.ib{background:var(--ibg);border:0;color:var(--onbrand);border-radius:12px;min-width:44px;height:44px;font-size:20px}
 main{max-width:720px;margin:0 auto;padding:12px max(3vw,10px)}
 .view{display:none}.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
@@ -93,7 +98,7 @@ main{max-width:720px;margin:0 auto;padding:12px max(3vw,10px)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:8px 14px;font-weight:600}
-.btn.p{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.p{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
 .btn.a{background:var(--acc);color:#2b1a00;border-color:var(--acc)}
 .btn.s{min-height:36px;padding:4px 10px;font-size:14px}
 .note{font-size:14px;color:var(--mute)}
@@ -114,7 +119,7 @@ textarea{min-height:70px}
 .sheet h3{font-size:26px;margin:0 0 6px}
 .picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .picks button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;padding:4px 10px;font:600 15px "Barlow Condensed"}
-.picks button.on{background:var(--brand);color:#fff}
+.picks button.on{background:var(--brand);color:var(--onbrand)}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:12px 0 max(12px,env(safe-area-inset-bottom));z-index:6}
 .tabs button{border:0;background:none;min-height:64px;font:600 13px Barlow;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tabs button.on{color:var(--brand2)}
@@ -908,6 +913,7 @@ function renderDat() {
   h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
+  h += `<div class="card"><h3>Apariencia</h3><p class="note">${S.perfil.tema === 'pastel' ? 'Modo claro, con colores suaves.' : 'Modo morado (claro u oscuro según el móvil).'}</p><div class="acts"><button class="btn p" data-a="tema">${S.perfil.tema === 'pastel' ? 'Volver al modo morado' : 'Cambiar a modo claro'}</button></div></div>`;
   h += `<div class="card"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}</p><div class="acts"><button class="btn" data-a="copiar">Copiar datos</button><button class="btn" data-a="pegar">Pegar datos</button><button class="btn" data-a="borrar">Borrar mis días</button></div></div>`;
   $('#v-dat').innerHTML = h;
   renderExport();
@@ -1255,6 +1261,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.a;
   if (a === 'cambiar') dlgCambiar();
   if (a === 'residencia') dlgResidencia();
+  if (a === 'tema') { S.perfil = { ...S.perfil, tema: S.perfil.tema === 'pastel' ? '' : 'pastel' }; aplicarTema(S.perfil.tema); Store.guardar(); render(); }
   if (a === 'finreal') dlgFinReal();
   if (a === 'iniciocond') dlgInicioCond();
   if (a === 'nota') dlgNota();
@@ -1524,7 +1531,13 @@ document.addEventListener('change', e => {
 });
 
 window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
-Store.init().then(() => { if (SOLO && S.perfil.grupo) recibirSemanal(true); });
+function aplicarTema(t) {
+  if (t === 'pastel') document.documentElement.dataset.tema = 'pastel'; else delete document.documentElement.dataset.tema;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? '#e3d9ef' : '#3b1235';
+  try { localStorage.setItem('turnos-tema', t || ''); } catch {}
+}
+try { aplicarTema(localStorage.getItem('turnos-tema') || ''); } catch {}
+Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (SOLO && S.perfil.grupo) recibirSemanal(true); });
 }
 
 </script>
