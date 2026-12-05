@@ -568,6 +568,22 @@ const Store = {
   }
 };
 
+/* ---------- inicio real de conducción: el retraso se arrastra hasta que lo absorbe una parada ---------- */
+function retrasar(t, ini) {
+  const k = t.segs.findIndex(s => s.tipo === 'T'); if (k < 0) return null;
+  const b = E.toMin(t.pres), rel = x => { let m = E.toMin(x) - b; if (m < 0) m += 1440; return m; };
+  const d = rel(ini) - rel(t.segs[k].dep); if (!d) return null;
+  let prev = null;
+  const segs = t.segs.map((s, i) => {
+    if (i < k) return s;
+    const dep0 = rel(s.dep), arr0 = rel(s.arr);
+    const dep = i === k ? dep0 + d : Math.max(dep0, prev), sh = dep - dep0;
+    prev = arr0 + sh;
+    return sh ? { ...s, dep: E.fmt(b + dep), arr: E.fmt(b + arr0 + sh) } : s;
+  });
+  return { t: { ...t, segs }, d };
+}
+
 /* ---------- resolver un día ---------- */
 function plazoMil(fecha, codigo) {
   const h = +codigo.slice(1,3);
@@ -591,6 +607,7 @@ function resolver(fecha) {
     o.milAuto = k.tipo === 'MIL' && !r.milEstado && o.milEstado === 'librado';
   }
   if (r.ddOrig && k.tipo !== 'DD') o.ddPinchado = true;
+  if (o.tarea && r.inicioCond) { const x = retrasar(o.tarea, r.inicioCond); if (x) { o.tareaPrev = o.tarea; o.tarea = x.t; o.retrasoCond = x.d; } }
   if (o.tarea) {
     o.an = E.analizar(o.tarea);
     if (r.finReal) o.jornadaReal = (E.toMin(r.finReal) - E.toMin(o.tarea.pres) + 1440) % 1440;
@@ -772,7 +789,7 @@ function renderDia() {
       <div class="kpi"><label>Finalización${r.finReal?' real':''}</label><b>${esc(r.finReal||t.fin)}</b>${r.finReal?`<div class="note">prevista ${esc(t.fin)}</div>`:''}</div>
       <div class="kpi"><label>Jornada (máx. 7:13)</label><b>${E.dur(jor)}</b>${meter(jor,E.LIMITE_JORNADA)}${o.exceso?`<div class="${o.reclamar?'bad':'warn'}">Exceso ${E.dur(o.exceso)}${o.reclamar?' · reclamar '+E.dur(o.reclamar):''}</div>`:''}</div>
       ${o.descanso?`<div class="kpi"><label>Descanso previo (mín. 14 h)</label><b class="${o.descanso.efectivo<DESCANSO_ABS?'bad':'warn'}">${E.dur(o.descanso.efectivo)}</b><div class="note">merma ${E.dur(o.descanso.merma)}</div></div>`:''}
-      ${an.esSC ? '' : `<div class="kpi"><label>Conducción continuada${an.cortado?' hasta el refrigerio':''} (máx. 5:30)</label><b>${E.dur(an.maxConduccion)}</b>${meter(an.maxConduccion,E.LIMITE_CONDUCCION)}${an.cortado?`<div class="note">después: ${E.dur(an.tramos.slice(1).reduce((m,x)=>m+x.min,0))} sin límite</div>`:''}</div>
+      ${an.esSC ? '' : `<div class="kpi"><label>Conducción continuada${an.cortado?' hasta el refrigerio':''} (máx. 5:30)</label><b>${E.dur(an.maxConduccion)}</b>${meter(an.maxConduccion,E.LIMITE_CONDUCCION)}${o.retrasoCond?`<div class="note">desde la salida real ${esc(r.inicioCond)} (${o.retrasoCond>0?'+':'−'}${E.dur(Math.abs(o.retrasoCond))})</div>`:''}${an.cortado?`<div class="note">después: ${E.dur(an.tramos.slice(1).reduce((m,x)=>m+x.min,0))} sin límite</div>`:''}</div>
       <div class="kpi"><label>Refrigerio</label><b>${an.refrigerio ? E.dur(an.refrigerio.min) : 'No'}</b><div class="note">${an.refrigerio ? 'en '+esc(E.ST_NAME[an.refrigerio.est]||an.refrigerio.est)+' · '+E.fmt(an.refrigerio.desde)+'–'+E.fmt(an.refrigerio.hasta) : 'sin parada de 45 min'}</div></div>
       <div class="kpi"><label>Minutos Tren</label><b>${E.dur(an.conduccionTotal)}</b><div class="note">${an.viajero?'viajero '+E.dur(an.viajero)+' · ':''}${an.ac?'AC '+E.dur(an.ac):''}</div></div>`}
     </div>`;
@@ -793,7 +810,7 @@ function renderDia() {
     h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
   h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
-  if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) h += `<button class="btn" data-a="finreal">Hora real de salida</button>`;
+  if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) { const tt = o.tareaPrev || t; if (tt.segs.some(s => s.tipo === 'T')) h += `<button class="btn" data-a="iniciocond">Hora de inicio de conducción</button>`; h += `<button class="btn" data-a="finreal">Hora de fin de turno</button>`; }
   if (o.mil && o.tipo === 'MIL') h += `<button class="btn ${o.milEstado==='librado'?'':'a'}" data-a="librado">Marcar librado</button><button class="btn" data-a="trabajado">Hice la reserva</button>${r.milEstado?'<button class="btn" data-a="milauto">Volver a automático</button>':''}`;
   if (r.origen === 'manual' && r.anterior) h += `<button class="btn" data-a="deshacer">Deshacer cambio</button>`;
   h += `<button class="btn" data-a="nota">${r.nota?'Editar nota':'Añadir nota'}</button></div>`;
@@ -929,9 +946,19 @@ function dlgCambiar() {
 let avisoClave = false;
 function confirmInline() { if (avisoClave) { avisoClave = false; return true; } $('#cinfo').innerHTML = '<span class="warn">Esa clave no está en el gráfico. Pulsa Guardar otra vez para ponerla igualmente.</span>'; avisoClave = true; return false; }
 
+function dlgInicioCond() {
+  const o = resolver(sel), t0 = o.tareaPrev || o.tarea, s0 = t0.segs.find(s => s.tipo === 'T');
+  hoja(`<h3>Hora de inicio de conducción</h3><p class="note">Salida prevista del primer tren que conduces: ${esc(s0.dep)} (${esc(s0.tren)}). La conducción continuada cuenta desde la salida real; si sales tarde, el retraso se arrastra a los trenes siguientes hasta que lo absorbe una parada.</p>
+    <label class="f" for="ic">Hora real de salida del primer tren</label><input id="ic" type="time" value="${esc(o.rec.inicioCond||s0.dep)}">
+    <div class="acts"><button class="btn s" id="icq">Quitar</button></div>`, () => {
+      const r = S.dias[sel] = { ...(S.dias[sel] || {}) };
+      const v = $('#ic').value; r.inicioCond = v && v !== s0.dep ? v : null;
+    });
+  $('#icq').onclick = () => { $('#ic').value = ''; };
+}
 function dlgFinReal() {
   const o = resolver(sel);
-  hoja(`<h3>Hora real de salida</h3><p class="note">Prevista ${esc(o.tarea.fin)}. La jornada máxima es 7:13; lo que pase se marca como exceso para reclamar.</p>
+  hoja(`<h3>Hora de fin de turno</h3><p class="note">Prevista ${esc(o.tarea.fin)}. La jornada máxima es 7:13; lo que pase se marca como exceso para reclamar.</p>
     <label class="f" for="fr">Hora real de finalización</label><input id="fr" type="time" value="${esc(o.rec.finReal||o.tarea.fin)}">
     <label class="f" for="fm">Motivo del retraso</label><input id="fm" type="text" value="${esc(o.rec.motivoRetraso||'')}" autocomplete="off">
     <div class="acts"><button class="btn s" id="frq">Quitar hora real</button></div>`, () => {
@@ -1189,6 +1216,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.a;
   if (a === 'cambiar') dlgCambiar();
   if (a === 'finreal') dlgFinReal();
+  if (a === 'iniciocond') dlgInicioCond();
   if (a === 'nota') dlgNota();
   if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
