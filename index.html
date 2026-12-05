@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Turnos Gijón</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: herramienta de trabajo de un maquinista, clara y rápida de leer a primera hora.
+IDEA: el "cuadro de servicio" impreso de la residencia, hecho bolsillo: cada día es una franja horaria.
+PICTURE: el calendario del mes con las claves, y en el día la barra de servicio con los colores de cada línea.
+COLOUR and TYPE: berenjena profunda #3b1235 dominante, papel blanco, acento amarillo de señal #ffcf3f; líneas: rojo LA, azul OV, celeste CU. Barlow Condensed + Barlow.
+LAYOUT: barra superior con mes, contenido a una columna (máx. 720px), pestañas abajo como app de iPhone.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1f3,#141013);--card:light-dark(#ffffff,#211a20);--ink:light-dark(#1d1320,#f2ecf1);--mute:light-dark(#6d6070,#a99ca8);
+--line:light-dark(#e2dae0,#352b33);--brand:#3b1235;--brand2:light-dark(#5a1d51,#8a3b7e);--acc:#ffcf3f;
+--la:#d7141a;--ov:#0b3f8c;--cu:#1a8fd0;--ok:light-dark(#1d7a46,#4fc282);--warn:light-dark(#b45309,#f0a646);--bad:light-dark(#c0262d,#ff6b70);
+--desc:light-dark(#e7f1ea,#1b2b21);--dd:light-dark(#eef4e9,#1f2a1a);--va:light-dark(#fff3c4,#3a3112);--jt:light-dark(#ececec,#2a2a2a);--mil:light-dark(#f6ecf5,#2c1b2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{background:var(--brand);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px) 14px;position:sticky;top:0;z-index:5}
+.top .row{display:flex;align-items:center;gap:8px;max-width:720px;margin:0 auto}
+.top h1{font-size:28px;line-height:1.05;margin:0;flex:1;font-weight:600}
+.top small{display:block;font:500 13px Barlow;opacity:.8}
+.ib{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:12px;min-width:44px;height:44px;font-size:20px}
+main{max-width:720px;margin:0 auto;padding:12px max(3vw,10px)}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.banner{background:var(--acc);color:#2b1a00;border-radius:14px;padding:10px 14px;margin:0 0 12px;font-weight:600}
+.banner button{margin-left:6px}
+/* calendario */
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font:600 13px Barlow;color:var(--mute);text-align:center;margin-bottom:4px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.d{position:relative;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:68px;padding:4px 4px 3px;text-align:left;display:flex;flex-direction:column;gap:1px;overflow:hidden}
+.d.out{visibility:hidden}
+.d .n{font:600 13px Barlow;color:var(--mute)}
+.d.hoy .n b{color:#fff;background:var(--brand2);border-radius:999px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px;margin:-1px 0}
+.d.hoy.fest .n b{background:var(--la);box-shadow:0 0 0 2px var(--brand2)}
+.d .c{font:700 17px/1 "Barlow Condensed";white-space:nowrap}
+.d .h{font:500 11px/1.15 Barlow;color:var(--mute);white-space:pre;overflow:hidden}
+.d .bar{position:absolute;left:0;right:0;bottom:0;height:4px;display:flex}
+.d .bar i{flex:1}
+.d.t-DESC{background:var(--desc)}.d.t-DD{background:var(--dd);border-style:dashed;border-color:var(--ok)}
+.d.t-VA{background:var(--va)}.d.t-LZ,.d.t-LT{background:light-dark(#f7e1e1,#3a1c1e)}.d.t-DC{background:light-dark(#f3e3d3,#33261a)}.d.t-RM,.d.t-F{background:light-dark(#e3ebf7,#1b2433)}.d.t-JT{background:var(--jt)}
+.d.t-MIL,.d.t-SC{background:repeating-linear-gradient(135deg,var(--card) 0 6px,var(--mil) 6px 9px)}
+.d.t-MIL{border:2px solid var(--brand2)}
+.d .flag{position:absolute;bottom:6px;right:4px;font:700 11px Barlow;color:var(--warn)}
+.d .flag.b{color:var(--bad)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute);margin:10px 2px}
+.leg span{display:inline-flex;align-items:center;gap:5px}.leg b{width:14px;height:14px;border-radius:4px;border:1px solid var(--line);display:inline-block}
+/* día */
+.dhead{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.dhead h2{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font:600 13px Barlow;background:var(--line)}
+.chip.w{background:var(--acc);color:#2b1a00}.chip.r{background:var(--bad);color:#fff}.chip.g{background:var(--ok);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.kpi{background:var(--bg);border-radius:12px;padding:8px 10px}
+.kpi label{display:block;font-size:13px;color:var(--mute)}
+.kpi b{font:700 26px/1.1 "Barlow Condensed";white-space:nowrap}
+.meter{height:8px;border-radius:5px;background:var(--line);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok)}
+.meter i.w{background:var(--warn)}.meter i.b{background:var(--bad)}
+.tl{position:relative;height:70px;margin:8px 0 4px}
+.tl .ax{position:absolute;left:0;right:0;top:34px;height:2px;background:var(--line)}
+.tl .sg{position:absolute;top:22px;height:26px;border-radius:4px}
+.tl .sg.V{background:repeating-linear-gradient(90deg,var(--brand2) 0 5px,transparent 5px 9px)!important;height:6px;top:32px}
+.tl .sg.AC{background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px)!important}
+.tl .sg.SC{background:repeating-linear-gradient(135deg,var(--brand2) 0 3px,transparent 3px 8px)!important}
+.tl .rf{position:absolute;top:14px;height:42px;border:2px dashed var(--ok);border-radius:6px}
+.tl .tk{position:absolute;top:54px;font:500 11px Barlow;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.segs{list-style:none;margin:0;padding:0}
+.segs li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}
+.segs li:first-child{border-top:0}
+.segs .tm{font:700 20px/1 "Barlow Condensed";white-space:nowrap}
+.segs .tx b{font-weight:600}
+.segs .tx small{display:block;color:var(--mute);font-size:13px}
+.segs .tr{font:700 15px "Barlow Condensed";white-space:nowrap}
+.segs li.pz{color:var(--mute);font-size:14px;padding:5px 0}
+.segs li.pz.ref{color:var(--ok);font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:8px 14px;font-weight:600}
+.btn.p{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.a{background:var(--acc);color:#2b1a00;border-color:var(--acc)}
+.btn.s{min-height:36px;padding:4px 10px;font-size:14px}
+.note{font-size:14px;color:var(--mute)}
+.warn{color:var(--warn)}.bad{color:var(--bad)}.okc{color:var(--ok)}
+/* resumen */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.big{font:700 clamp(44px,12vw,64px)/1 "Barlow Condensed"}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* formularios */
+label.f{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=time],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:16px}
+textarea{min-height:70px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.sheet .in{background:var(--card);width:100%;max-width:720px;border-radius:20px 20px 0 0;padding:16px max(4vw,14px) calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h3{font-size:26px;margin:0 0 6px}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.picks button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;padding:4px 10px;font:600 15px "Barlow Condensed"}
+.picks button.on{background:var(--brand);color:#fff}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:12px 0 max(12px,env(safe-area-inset-bottom));z-index:6}
+.tabs button{border:0;background:none;min-height:64px;font:600 13px Barlow;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button.on{color:var(--brand2)}
+.tabs svg{width:24px;height:24px}
+.prog{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--brand2);width:0}
+.log{font-size:13px;color:var(--mute);white-space:pre-wrap;max-height:180px;overflow:auto;background:var(--bg);border-radius:10px;padding:8px}
+.scroll{overflow-x:auto}
+@media(max-width:420px){.d{min-height:60px;padding:3px}.d .c{font-size:15px}.d .h{font-size:10px}.top h1{font-size:24px}}
+@media(prefers-reduced-motion:no-preference){.sheet .in{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+.top h1,.top small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:380px){.top h1{font-size:22px}}
+.d .n{display:flex;align-items:center;gap:3px}
+.d .n b{font-weight:600}
+.d.fest .n b{color:#fff;background:var(--la);border-radius:999px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px;margin:-1px 0}
+.fdot{background:var(--la)!important;border-radius:999px!important}
+.fr{font:700 10px/1 Barlow;font-style:normal;border-radius:4px;padding:2px 3px;display:inline-block}
+.fr-M{background:#ffe08a;color:#4a3500}.fr-I{background:#ffb37a;color:#4a1f00}.fr-T{background:#3b3f8f;color:#fff}
+.leg .fr{margin-right:2px}
+.d.sel{box-shadow:0 0 0 3px var(--brand2) inset}
+.d{touch-action:manipulation}
+.previa{margin-top:12px}
+.previa .pd{font:600 18px "Barlow Condensed"}
+.previa .pr{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0}
+.previa .pc{font:700 34px/1 "Barlow Condensed"}
+.previa .pl{margin:6px 0}
+.chip.fe{background:var(--la);color:#fff}
+.d.man::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 16px 16px 0;border-color:transparent var(--acc) transparent transparent}
+.d.man{border-color:var(--acc);border-width:2px}
+.d.t-MIL.man{border-color:var(--acc)}
+.chip.man{background:var(--acc);color:#2b1a00}
+.manp{margin:4px 0;background:var(--acc);color:#2b1a00;border-radius:10px;padding:6px 10px;font-size:15px}
+.leg .manl{position:relative;overflow:hidden;border:2px solid var(--acc)!important}
+.leg .manl::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 8px 8px 0;border-color:transparent var(--acc) transparent transparent}
+.d>.fr{position:absolute;top:4px;right:4px}
+.d.man>.fr{right:17px}
+.d .c{text-align:center}
+.d .h{text-align:center;margin:auto 0}
+.d .flag{right:auto;left:4px;bottom:6px}
+.pfs{margin:8px 0 4px;border-top:1px solid var(--line)}
+.pf{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}
+.pf span{color:var(--mute);flex:none}
+.pf b{font-weight:600;text-align:right}
+
+.exr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center}.exr label.f{margin:0}
+.plan{background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:10px}.plan p{margin:4px 0}
+
+</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Turnos">
+<meta name="theme-color" content="#3b1533">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>window.__SOLO=true;if(!window.claude)window.claude={use:async()=>null};</script>
+</head>
+<body>
+<header class="top"><div class="row">
+  <button class="ib" id="prev" aria-label="Anterior">‹</button>
+  <div style="flex:1"><h1 id="titulo">Mis turnos</h1><small id="sub">Gijón</small></div>
+  <button class="ib" id="hoy" aria-label="Hoy" style="font-size:14px;font-weight:600">Hoy</button>
+  <button class="ib" id="next" aria-label="Siguiente">›</button>
+</div></header>
+<main>
+  <section class="view on" id="v-cal">
+    <div id="banner"></div>
+    <div class="card" id="vacio" style="display:none"><h3 style="margin:0 0 4px;font-size:24px">Empieza importando tu mensual</h3><p class="note">Ve a Datos e importa el PDF del mensual (Notifica). La app pone la clave de cada día y saca las tareas del gráfico de Gijón en vigor desde el 23/03/2026.</p></div>
+    <div class="wk"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="cal" id="cal"></div>
+    <div id="previa"></div>
+    <div class="leg">
+      <span><b style="background:var(--la)"></b>GB–LA</span><span><b style="background:var(--ov)"></b>GB–OV</span><span><b style="background:var(--cu)"></b>GB–CU</span>
+      <span><b style="background:repeating-linear-gradient(135deg,var(--card) 0 4px,var(--mil) 4px 6px)"></b>SC</span>
+      <span><b style="border:2px solid var(--brand2)"></b>7mil/8mil</span>
+      <span><b style="background:var(--desc)"></b>Descanso</span><span><b style="background:var(--dd);border:1px dashed var(--ok)"></b>DD</span>
+      <span><b style="background:var(--va)"></b>VA</span><span><i class="fr fr-M">M</i>mañana</span><span><i class="fr fr-I">I</i>intermedio</span><span><i class="fr fr-T">T</i>tarde</span><span><b class="fdot"></b>festivo</span><span><b class="fdot" style="background:var(--brand2)!important"></b>hoy</span><span><b class="manl"></b>cambiado a mano</span><span>≠ distinto del gráfico</span><span>z descanso &lt;14 h</span><span>! aviso</span>
+    </div>
+    <p class="note" id="modo">Cargando…</p>
+  </section>
+  <section class="view" id="v-dia"></section>
+  <section class="view" id="v-res"></section>
+  <section class="view" id="v-dat"></section>
+</main>
+<nav class="tabs">
+  <button data-v="cal" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Mes</button>
+  <button data-v="dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M4 12l3-3M4 12l3 3"/><rect x="8" y="9" width="10" height="6" rx="1.5"/></svg>Día</button>
+  <button data-v="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Resumen</button>
+  <button data-v="dat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>Datos</button>
+</nav>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="in" id="sh-in"></div></div>
+<script type="application/json" id="grafico-base">{"vigor":"2026-03-23","titulo":"Gijón - Apertura soterramiento_CON_BALA","tareas":{"3109":{"dias":"M","pres":"16:57","fin":"23:11","segs":[{"t":"T","n":"70481","o":"GB","d":"OV","a":"17:12","b":"18:05"},{"t":"T","n":"70585","o":"OV","d":"EB","a":"18:11","b":"18:30"},{"t":"T","n":"70485","o":"EB","d":"OV","a":"19:46","b":"20:05"},{"t":"T","n":"70589","o":"OV","d":"GB","a":"20:11","b":"20:56"},{"t":"T","n":"70489","o":"GB","d":"OV","a":"21:12","b":"22:05"},{"t":"T","n":"70593","o":"OV","d":"GB","a":"22:11","b":"22:56"}]},"3110":{"dias":"X","pres":"14:57","fin":"19:59","segs":[{"t":"T","n":"70477","o":"GB","d":"OV","a":"15:12","b":"16:05"},{"t":"T","n":"70581","o":"OV","d":"GB","a":"16:11","b":"16:56"},{"t":"T","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"}]},"3111":{"dias":"J","pres":"11:08","fin":"15:57","segs":[{"t":"T","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70311","o":"PR","d":"GB","a":"12:54","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"3112":{"dias":"V","pres":"10:57","fin":"15:59","segs":[{"t":"T","n":"70469","o":"GB","d":"OV","a":"11:12","b":"12:05"},{"t":"T","n":"70573","o":"OV","d":"GB","a":"12:11","b":"12:56"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"GB","a":"14:38","b":"15:44"}]},"3113":{"dias":"S","pres":"06:00","fin":"11:57","segs":[{"t":"T","n":"70204","o":"GB","d":"CA","a":"06:30","b":"06:56","e":1},{"t":"T","n":"70203","o":"CA","d":"GB","a":"07:14","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"}]},"3116":{"dias":"M","pres":"11:08","fin":"15:57","segs":[{"t":"T","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70311","o":"PR","d":"GB","a":"12:54","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"3117":{"dias":"X","pres":"06:42","fin":"12:33","segs":[{"t":"T","n":"70461","o":"GB","d":"OV","a":"07:12","b":"08:05","e":1},{"t":"T","n":"70565","o":"OV","d":"GB","a":"08:11","b":"08:56"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70307","o":"PR","d":"GB","a":"10:54","b":"12:18"}]},"3118":{"dias":"J","pres":"05:30","fin":"11:11","segs":[{"t":"T","n":"70401","o":"GB","d":"LA","a":"06:00","b":"07:23","e":1},{"t":"T","n":"70404","o":"LA","d":"GB","a":"07:38","b":"08:44"},{"t":"T","n":"70465","o":"GB","d":"OV","a":"09:12","b":"10:05"},{"t":"T","n":"70569","o":"OV","d":"GB","a":"10:11","b":"10:56"}]},"3119":{"dias":"V","pres":"05:30","fin":"12:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"05:30","b":"12:30"}]},"3120":{"dias":"S","pres":"06:35","fin":"10:03","segs":[{"t":"T","n":"70403","o":"GB","d":"LA","a":"07:05","b":"08:13","e":1},{"t":"T","n":"70406","o":"LA","d":"GB","a":"08:29","b":"09:48"}]},"3132":{"dias":"J","pres":"14:57","fin":"19:59","segs":[{"t":"T","n":"70477","o":"GB","d":"OV","a":"15:12","b":"16:05"},{"t":"T","n":"70581","o":"OV","d":"GB","a":"16:11","b":"16:56"},{"t":"T","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"}]},"3133":{"dias":"V","pres":"10:41","fin":"17:33","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70252","o":"GB","d":"PR","a":"13:56","b":"15:20"},{"t":"T","n":"70253","o":"PR","d":"GB","a":"15:54","b":"17:18"}]},"3134":{"dias":"S","pres":"08:08","fin":"15:57","segs":[{"t":"T","n":"70306","o":"GB","d":"PR","a":"08:23","b":"09:46"},{"t":"T","n":"70305","o":"PR","d":"GB","a":"09:54","b":"11:18"},{"t":"T","n":"70314","o":"GB","d":"AV","a":"12:23","b":"13:10"},{"t":"T","n":"70311","o":"AV","d":"GB","a":"13:31","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"3135":{"dias":"D","pres":"06:26","fin":"13:57","segs":[{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20","e":1},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"},{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"}]},"3136":{"dias":"L","pres":"05:35","fin":"09:57","segs":[{"t":"V","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09"},{"t":"AC","n":"AC","o":"CA","d":"CA","a":"06:09","b":"06:30"},{"t":"T","n":"70202","o":"CA","d":"AV","a":"06:30","b":"06:48"},{"t":"T","n":"70203","o":"AV","d":"GB","a":"06:56","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"}]},"3140":{"dias":"V","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3141":{"dias":"S","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3142":{"dias":"D","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3143":{"dias":"L","pres":"14:57","fin":"19:59","segs":[{"t":"T","n":"70477","o":"GB","d":"OV","a":"15:12","b":"16:05"},{"t":"T","n":"70581","o":"OV","d":"GB","a":"16:11","b":"16:56"},{"t":"T","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"}]},"3144":{"dias":"M","pres":"10:41","fin":"17:33","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70252","o":"GB","d":"PR","a":"13:56","b":"15:20"},{"t":"T","n":"70253","o":"PR","d":"GB","a":"15:54","b":"17:18"}]},"3148":{"dias":"S","pres":"16:08","fin":"20:33","segs":[{"t":"T","n":"70322","o":"GB","d":"CU","a":"16:23","b":"18:13"},{"t":"T","n":"70321","o":"CU","d":"GB","a":"18:30","b":"20:18"}]},"3149":{"dias":"D","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3150":{"dias":"L","pres":"08:45","fin":"15:11","segs":[{"t":"T","n":"70407","o":"GB","d":"LA","a":"09:00","b":"10:23"},{"t":"T","n":"70412","o":"LA","d":"GB","a":"11:29","b":"12:48"},{"t":"T","n":"70473","o":"GB","d":"OV","a":"13:12","b":"14:05"},{"t":"T","n":"70577","o":"OV","d":"GB","a":"14:11","b":"14:56"}]},"3151":{"dias":"M","pres":"05:53","fin":"11:33","segs":[{"t":"T","n":"70302","o":"GB","d":"CU","a":"06:23","b":"08:13","e":1},{"t":"T","n":"70303","o":"CU","d":"PR","a":"08:18","b":"08:39"},{"t":"T","n":"70304","o":"PR","d":"CU","a":"09:00","b":"09:22"},{"t":"T","n":"70305","o":"CU","d":"GB","a":"09:30","b":"11:18"}]},"3152":{"dias":"X","pres":"05:35","fin":"09:57","segs":[{"t":"V","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09"},{"t":"AC","n":"AC","o":"CA","d":"CA","a":"06:09","b":"06:30"},{"t":"T","n":"70202","o":"CA","d":"AV","a":"06:30","b":"06:48"},{"t":"T","n":"70203","o":"AV","d":"GB","a":"06:56","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"}]},"3160":{"dias":"J","pres":"05:35","fin":"09:57","segs":[{"t":"V","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09"},{"t":"AC","n":"AC","o":"CA","d":"CA","a":"06:09","b":"06:30"},{"t":"T","n":"70202","o":"CA","d":"AV","a":"06:30","b":"06:48"},{"t":"T","n":"70203","o":"AV","d":"GB","a":"06:56","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"}]},"3164":{"dias":"L","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3165":{"dias":"M","pres":"16:08","fin":"23:17","segs":[{"t":"T","n":"70322","o":"GB","d":"PR","a":"16:23","b":"17:46"},{"t":"T","n":"70319","o":"PR","d":"GB","a":"17:54","b":"19:18"},{"t":"T","n":"70234","o":"GB","d":"AV","a":"21:23","b":"22:10"},{"t":"T","n":"70235","o":"AV","d":"GB","a":"22:15","b":"23:02"}]},"3166":{"dias":"X","pres":"14:41","fin":"21:57","segs":[{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"}]},"3167":{"dias":"J","pres":"12:08","fin":"16:33","segs":[{"t":"T","n":"70314","o":"GB","d":"CU","a":"12:23","b":"14:09"},{"t":"T","n":"70315","o":"CU","d":"GB","a":"14:30","b":"16:18"}]},"3168":{"dias":"V","pres":"06:53","fin":"13:57","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70205","o":"AV","d":"GB","a":"08:15","b":"09:01"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"},{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"}]},"3179":{"dias":"M","pres":"17:08","fin":"00:10","segs":[{"t":"T","n":"70324","o":"GB","d":"PR","a":"17:23","b":"18:46"},{"t":"AC","n":"AC","o":"PR","d":"PR","a":"18:46","b":"19:00","x":"Inmovilizar 70324"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"GB","a":"23:10","b":"23:55"}]},"3180":{"dias":"X","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3181":{"dias":"J","pres":"15:45","fin":"23:03","segs":[{"t":"T","n":"70421","o":"GB","d":"LA","a":"16:00","b":"17:23"},{"t":"T","n":"70424","o":"LA","d":"GB","a":"17:29","b":"18:48"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3182":{"dias":"V","pres":"14:41","fin":"21:57","segs":[{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"}]},"3187":{"dias":"X","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3188":{"dias":"J","pres":"17:08","fin":"00:10","segs":[{"t":"T","n":"70324","o":"GB","d":"PR","a":"17:23","b":"18:46"},{"t":"AC","n":"AC","o":"PR","d":"PR","a":"18:46","b":"19:00","x":"Inmovilizar 70324"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"GB","a":"23:10","b":"23:55"}]},"3189":{"dias":"V","pres":"15:45","fin":"23:03","segs":[{"t":"T","n":"70421","o":"GB","d":"LA","a":"16:00","b":"17:23"},{"t":"T","n":"70424","o":"LA","d":"GB","a":"17:29","b":"18:48"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3190":{"dias":"S","pres":"16:57","fin":"23:11","segs":[{"t":"V","n":"70481","o":"GB","d":"OV","a":"17:12","b":"18:05"},{"t":"T","n":"70585","o":"OV","d":"GB","a":"18:11","b":"18:56"},{"t":"T","n":"70485","o":"GB","d":"OV","a":"19:12","b":"20:05"},{"t":"T","n":"70589","o":"OV","d":"GB","a":"20:11","b":"20:56"},{"t":"T","n":"70489","o":"GB","d":"OV","a":"21:12","b":"22:05"},{"t":"T","n":"70593","o":"OV","d":"GB","a":"22:11","b":"22:56"}]},"3191":{"dias":"D","pres":"16:08","fin":"20:33","segs":[{"t":"T","n":"70322","o":"GB","d":"CU","a":"16:23","b":"18:13"},{"t":"T","n":"70321","o":"CU","d":"GB","a":"18:30","b":"20:18"}]},"3195":{"dias":"J","pres":"10:57","fin":"15:59","segs":[{"t":"T","n":"70469","o":"GB","d":"OV","a":"11:12","b":"12:05"},{"t":"T","n":"70573","o":"OV","d":"GB","a":"12:11","b":"12:56"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"GB","a":"14:38","b":"15:44"}]},"3196":{"dias":"V","pres":"06:42","fin":"12:33","segs":[{"t":"T","n":"70461","o":"GB","d":"OV","a":"07:12","b":"08:05","e":1},{"t":"T","n":"70565","o":"OV","d":"GB","a":"08:11","b":"08:56"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70307","o":"PR","d":"GB","a":"10:54","b":"12:18"}]},"3197":{"dias":"S","pres":"06:53","fin":"13:33","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70301","o":"AV","d":"GB","a":"08:34","b":"09:18"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70309","o":"PR","d":"GB","a":"11:54","b":"13:18"}]},"3198":{"dias":"D","pres":"06:53","fin":"13:33","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70301","o":"AV","d":"GB","a":"08:34","b":"09:18"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70309","o":"PR","d":"GB","a":"11:54","b":"13:18"}]},"3199":{"dias":"L","pres":"05:20","fin":"10:33","segs":[{"t":"T","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09","e":1},{"t":"T","n":"70201","o":"CA","d":"GB","a":"06:16","b":"06:42"},{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20"},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"}]},"3203":{"dias":"V","pres":"19:08","fin":"23:33","segs":[{"t":"T","n":"70326","o":"GB","d":"CU","a":"19:23","b":"21:09"},{"t":"T","n":"70327","o":"CU","d":"GB","a":"21:15","b":"23:18"}]},"3204":{"dias":"S","pres":"16:50","fin":"23:03","segs":[{"t":"V","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3206":{"dias":"L","pres":"10:57","fin":"15:59","segs":[{"t":"T","n":"70469","o":"GB","d":"OV","a":"11:12","b":"12:05"},{"t":"T","n":"70573","o":"OV","d":"GB","a":"12:11","b":"12:56"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"GB","a":"14:38","b":"15:44"}]},"3207":{"dias":"M","pres":"06:53","fin":"13:57","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70205","o":"AV","d":"GB","a":"08:15","b":"09:01"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"},{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"}]},"3211":{"dias":"S","pres":"06:00","fin":"13:00","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"06:00","b":"13:00"}]},"3212":{"dias":"D","pres":"06:00","fin":"13:00","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"06:00","b":"13:00"}]},"3213":{"dias":"L","pres":"05:30","fin":"12:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"05:30","b":"12:30"}]},"3214":{"dias":"M","pres":"05:30","fin":"11:11","segs":[{"t":"T","n":"70401","o":"GB","d":"LA","a":"06:00","b":"07:23","e":1},{"t":"T","n":"70404","o":"LA","d":"GB","a":"07:38","b":"08:44"},{"t":"T","n":"70465","o":"GB","d":"OV","a":"09:12","b":"10:05"},{"t":"T","n":"70569","o":"OV","d":"GB","a":"10:11","b":"10:56"}]},"3215":{"dias":"X","pres":"05:53","fin":"11:33","segs":[{"t":"T","n":"70302","o":"GB","d":"CU","a":"06:23","b":"08:13","e":1},{"t":"T","n":"70303","o":"CU","d":"PR","a":"08:18","b":"08:39"},{"t":"T","n":"70304","o":"PR","d":"CU","a":"09:00","b":"09:22"},{"t":"T","n":"70305","o":"CU","d":"GB","a":"09:30","b":"11:18"}]},"3219":{"dias":"D","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3222":{"dias":"X","pres":"12:08","fin":"16:33","segs":[{"t":"T","n":"70314","o":"GB","d":"CU","a":"12:23","b":"14:09"},{"t":"T","n":"70315","o":"CU","d":"GB","a":"14:30","b":"16:18"}]},"3223":{"dias":"J","pres":"06:53","fin":"13:57","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70205","o":"AV","d":"GB","a":"08:15","b":"09:01"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"},{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"}]},"3227":{"dias":"L","pres":"17:08","fin":"00:10","segs":[{"t":"T","n":"70324","o":"GB","d":"PR","a":"17:23","b":"18:46"},{"t":"AC","n":"AC","o":"PR","d":"PR","a":"18:46","b":"19:00","x":"Inmovilizar 70324"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"GB","a":"23:10","b":"23:55"}]},"3228":{"dias":"M","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3230":{"dias":"J","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3231":{"dias":"V","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3241":{"dias":"L","pres":"19:08","fin":"23:33","segs":[{"t":"T","n":"70326","o":"GB","d":"CU","a":"19:23","b":"21:09"},{"t":"T","n":"70327","o":"CU","d":"GB","a":"21:15","b":"23:18"}]},"3242":{"dias":"M","pres":"14:57","fin":"19:59","segs":[{"t":"T","n":"70477","o":"GB","d":"OV","a":"15:12","b":"16:05"},{"t":"T","n":"70581","o":"OV","d":"GB","a":"16:11","b":"16:56"},{"t":"T","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"}]},"3243":{"dias":"X","pres":"11:08","fin":"15:57","segs":[{"t":"T","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70311","o":"PR","d":"GB","a":"12:54","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"3245":{"dias":"V","pres":"05:35","fin":"09:57","segs":[{"t":"V","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09"},{"t":"AC","n":"AC","o":"CA","d":"CA","a":"06:09","b":"06:30"},{"t":"T","n":"70202","o":"CA","d":"AV","a":"06:30","b":"06:48"},{"t":"T","n":"70203","o":"AV","d":"GB","a":"06:56","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"}]},"3249":{"dias":"M","pres":"19:08","fin":"23:33","segs":[{"t":"T","n":"70326","o":"GB","d":"CU","a":"19:23","b":"21:09"},{"t":"T","n":"70327","o":"CU","d":"GB","a":"21:15","b":"23:18"}]},"3250":{"dias":"X","pres":"15:45","fin":"23:03","segs":[{"t":"T","n":"70421","o":"GB","d":"LA","a":"16:00","b":"17:23"},{"t":"T","n":"70424","o":"LA","d":"GB","a":"17:29","b":"18:48"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3251":{"dias":"J","pres":"16:08","fin":"23:17","segs":[{"t":"T","n":"70322","o":"GB","d":"PR","a":"16:23","b":"17:46"},{"t":"T","n":"70319","o":"PR","d":"GB","a":"17:54","b":"19:18"},{"t":"T","n":"70234","o":"GB","d":"AV","a":"21:23","b":"22:10"},{"t":"T","n":"70235","o":"AV","d":"GB","a":"22:15","b":"23:02"}]},"3252":{"dias":"V","pres":"14:57","fin":"19:59","segs":[{"t":"T","n":"70477","o":"GB","d":"OV","a":"15:12","b":"16:05"},{"t":"T","n":"70581","o":"OV","d":"GB","a":"16:11","b":"16:56"},{"t":"T","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"}]},"3253":{"dias":"S","pres":"10:41","fin":"17:11","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70473","o":"GB","d":"OV","a":"13:12","b":"14:05"},{"t":"T","n":"70577","o":"OV","d":"GB","a":"14:11","b":"14:56"},{"t":"T","n":"70477","o":"GB","d":"OV","a":"15:12","b":"16:05"},{"t":"V","n":"70581","o":"OV","d":"GB","a":"16:11","b":"16:56"}]},"3257":{"dias":"X","pres":"17:08","fin":"00:10","segs":[{"t":"T","n":"70324","o":"GB","d":"PR","a":"17:23","b":"18:46"},{"t":"AC","n":"AC","o":"PR","d":"PR","a":"18:46","b":"19:00","x":"Inmovilizar 70324"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"GB","a":"23:10","b":"23:55"}]},"3258":{"dias":"J","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3259":{"dias":"V","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3260":{"dias":"S","pres":"17:08","fin":"23:33","segs":[{"t":"T","n":"70324","o":"GB","d":"AV","a":"17:23","b":"18:10"},{"t":"T","n":"70319","o":"AV","d":"GB","a":"18:31","b":"19:18"},{"t":"T","n":"70326","o":"GB","d":"PR","a":"19:23","b":"20:46"},{"t":"T","n":"70327","o":"PR","d":"GB","a":"21:54","b":"23:18"}]},"3261":{"dias":"D","pres":"16:50","fin":"23:03","segs":[{"t":"V","n":"70423","o":"GB","d":"LA","a":"17:05","b":"18:13"},{"t":"T","n":"70426","o":"LA","d":"GB","a":"18:38","b":"19:44"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3265":{"dias":"J","pres":"19:08","fin":"23:33","segs":[{"t":"T","n":"70326","o":"GB","d":"CU","a":"19:23","b":"21:09"},{"t":"T","n":"70327","o":"CU","d":"GB","a":"21:15","b":"23:18"}]},"3266":{"dias":"V","pres":"16:57","fin":"23:11","segs":[{"t":"T","n":"70481","o":"GB","d":"OV","a":"17:12","b":"18:05"},{"t":"T","n":"70585","o":"OV","d":"EB","a":"18:11","b":"18:30"},{"t":"T","n":"70485","o":"EB","d":"OV","a":"19:46","b":"20:05"},{"t":"T","n":"70589","o":"OV","d":"GB","a":"20:11","b":"20:56"},{"t":"T","n":"70489","o":"GB","d":"OV","a":"21:12","b":"22:05"},{"t":"T","n":"70593","o":"OV","d":"GB","a":"22:11","b":"22:56"}]},"3267":{"dias":"S","pres":"15:41","fin":"21:33","segs":[{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70254","o":"GB","d":"PR","a":"18:23","b":"19:46"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"}]},"3269":{"dias":"L","pres":"10:41","fin":"17:33","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70252","o":"GB","d":"PR","a":"13:56","b":"15:20"},{"t":"T","n":"70253","o":"PR","d":"GB","a":"15:54","b":"17:18"}]},"3272":{"dias":"J","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3273":{"dias":"V","pres":"11:08","fin":"15:57","segs":[{"t":"T","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70311","o":"PR","d":"GB","a":"12:54","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"3274":{"dias":"S","pres":"06:26","fin":"13:11","segs":[{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20","e":1},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"},{"t":"T","n":"70469","o":"GB","d":"OV","a":"11:12","b":"12:05"},{"t":"T","n":"70573","o":"OV","d":"GB","a":"12:11","b":"12:56"}]},"3275":{"dias":"D","pres":"06:00","fin":"11:57","segs":[{"t":"T","n":"70204","o":"GB","d":"CA","a":"06:30","b":"06:56","e":1},{"t":"T","n":"70203","o":"CA","d":"GB","a":"07:14","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"}]},"3276":{"dias":"L","pres":"05:30","fin":"11:11","segs":[{"t":"T","n":"70401","o":"GB","d":"LA","a":"06:00","b":"07:23","e":1},{"t":"T","n":"70404","o":"LA","d":"GB","a":"07:38","b":"08:44"},{"t":"T","n":"70465","o":"GB","d":"OV","a":"09:12","b":"10:05"},{"t":"T","n":"70569","o":"OV","d":"GB","a":"10:11","b":"10:56"}]},"3282":{"dias":"D","pres":"11:08","fin":"17:33","segs":[{"t":"V","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70312","o":"PR","d":"CU","a":"12:51","b":"13:13"},{"t":"T","n":"70313","o":"CU","d":"GB","a":"13:25","b":"15:18"},{"t":"T","n":"70320","o":"GB","d":"AV","a":"15:23","b":"16:10"},{"t":"T","n":"70253","o":"AV","d":"GB","a":"16:31","b":"17:18"}]},"3284":{"dias":"M","pres":"05:35","fin":"09:57","segs":[{"t":"V","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09"},{"t":"AC","n":"AC","o":"CA","d":"CA","a":"06:09","b":"06:30"},{"t":"T","n":"70202","o":"CA","d":"AV","a":"06:30","b":"06:48"},{"t":"T","n":"70203","o":"AV","d":"GB","a":"06:56","b":"07:42"},{"t":"T","n":"70208","o":"GB","d":"AV","a":"07:56","b":"08:48"},{"t":"T","n":"70207","o":"AV","d":"GB","a":"08:55","b":"09:42"}]},"3288":{"dias":"S","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3290":{"dias":"L","pres":"05:53","fin":"11:33","segs":[{"t":"T","n":"70302","o":"GB","d":"CU","a":"06:23","b":"08:13","e":1},{"t":"T","n":"70303","o":"CU","d":"PR","a":"08:18","b":"08:39"},{"t":"T","n":"70304","o":"PR","d":"CU","a":"09:00","b":"09:22"},{"t":"T","n":"70305","o":"CU","d":"GB","a":"09:30","b":"11:18"}]},"3291":{"dias":"M","pres":"05:30","fin":"12:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"05:30","b":"12:30"}]},"3292":{"dias":"X","pres":"05:20","fin":"10:33","segs":[{"t":"T","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09","e":1},{"t":"T","n":"70201","o":"CA","d":"GB","a":"06:16","b":"06:42"},{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20"},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"}]},"3296":{"dias":"D","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"T","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3297":{"dias":"L","pres":"16:08","fin":"23:17","segs":[{"t":"T","n":"70322","o":"GB","d":"PR","a":"16:23","b":"17:46"},{"t":"T","n":"70319","o":"PR","d":"GB","a":"17:54","b":"19:18"},{"t":"T","n":"70234","o":"GB","d":"AV","a":"21:23","b":"22:10"},{"t":"T","n":"70235","o":"AV","d":"GB","a":"22:15","b":"23:02"}]},"3298":{"dias":"M","pres":"14:41","fin":"21:57","segs":[{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"}]},"3299":{"dias":"X","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3300":{"dias":"J","pres":"10:41","fin":"17:33","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70252","o":"GB","d":"PR","a":"13:56","b":"15:20"},{"t":"T","n":"70253","o":"PR","d":"GB","a":"15:54","b":"17:18"}]},"3311":{"dias":"L","pres":"12:08","fin":"16:33","segs":[{"t":"T","n":"70314","o":"GB","d":"CU","a":"12:23","b":"14:09"},{"t":"T","n":"70315","o":"CU","d":"GB","a":"14:30","b":"16:18"}]},"3312":{"dias":"M","pres":"06:42","fin":"12:33","segs":[{"t":"T","n":"70461","o":"GB","d":"OV","a":"07:12","b":"08:05","e":1},{"t":"T","n":"70565","o":"OV","d":"GB","a":"08:11","b":"08:56"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70307","o":"PR","d":"GB","a":"10:54","b":"12:18"}]},"3313":{"dias":"X","pres":"05:30","fin":"12:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"05:30","b":"12:30"}]},"3314":{"dias":"J","pres":"05:30","fin":"12:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"05:30","b":"12:30"}]},"3315":{"dias":"V","pres":"05:53","fin":"11:33","segs":[{"t":"T","n":"70302","o":"GB","d":"CU","a":"06:23","b":"08:13","e":1},{"t":"T","n":"70303","o":"CU","d":"PR","a":"08:18","b":"08:39"},{"t":"T","n":"70304","o":"PR","d":"CU","a":"09:00","b":"09:22"},{"t":"T","n":"70305","o":"CU","d":"GB","a":"09:30","b":"11:18"}]},"3319":{"dias":"M","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3320":{"dias":"X","pres":"16:08","fin":"23:17","segs":[{"t":"T","n":"70322","o":"GB","d":"PR","a":"16:23","b":"17:46"},{"t":"T","n":"70319","o":"PR","d":"GB","a":"17:54","b":"19:18"},{"t":"T","n":"70234","o":"GB","d":"AV","a":"21:23","b":"22:10"},{"t":"T","n":"70235","o":"AV","d":"GB","a":"22:15","b":"23:02"}]},"3321":{"dias":"J","pres":"14:41","fin":"21:57","segs":[{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"}]},"3322":{"dias":"V","pres":"12:08","fin":"16:33","segs":[{"t":"T","n":"70314","o":"GB","d":"CU","a":"12:23","b":"14:09"},{"t":"T","n":"70315","o":"CU","d":"GB","a":"14:30","b":"16:18"}]},"3323":{"dias":"S","pres":"06:42","fin":"11:11","segs":[{"t":"T","n":"70461","o":"GB","d":"OV","a":"07:12","b":"08:05","e":1},{"t":"T","n":"70565","o":"OV","d":"GB","a":"08:11","b":"08:56"},{"t":"T","n":"70465","o":"GB","d":"OV","a":"09:12","b":"10:05"},{"t":"T","n":"70569","o":"OV","d":"GB","a":"10:11","b":"10:56"}]},"3327":{"dias":"X","pres":"16:57","fin":"23:11","segs":[{"t":"T","n":"70481","o":"GB","d":"OV","a":"17:12","b":"18:05"},{"t":"T","n":"70585","o":"OV","d":"EB","a":"18:11","b":"18:30"},{"t":"T","n":"70485","o":"EB","d":"OV","a":"19:46","b":"20:05"},{"t":"T","n":"70589","o":"OV","d":"GB","a":"20:11","b":"20:56"},{"t":"T","n":"70489","o":"GB","d":"OV","a":"21:12","b":"22:05"},{"t":"T","n":"70593","o":"OV","d":"GB","a":"22:11","b":"22:56"}]},"3328":{"dias":"J","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3329":{"dias":"V","pres":"16:08","fin":"23:17","segs":[{"t":"T","n":"70322","o":"GB","d":"PR","a":"16:23","b":"17:46"},{"t":"T","n":"70319","o":"PR","d":"GB","a":"17:54","b":"19:18"},{"t":"T","n":"70234","o":"GB","d":"AV","a":"21:23","b":"22:10"},{"t":"T","n":"70235","o":"AV","d":"GB","a":"22:15","b":"23:02"}]},"3343":{"dias":"V","pres":"17:08","fin":"00:10","segs":[{"t":"T","n":"70324","o":"GB","d":"PR","a":"17:23","b":"18:46"},{"t":"AC","n":"AC","o":"PR","d":"PR","a":"18:46","b":"19:00","x":"Inmovilizar 70324"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"GB","a":"23:10","b":"23:55"}]},"3344":{"dias":"S","pres":"16:41","fin":"00:10","segs":[{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"CA","a":"23:10","b":"23:28"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3345":{"dias":"D","pres":"15:41","fin":"21:33","segs":[{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70254","o":"GB","d":"PR","a":"18:23","b":"19:46"},{"t":"T","n":"70255","o":"PR","d":"GB","a":"19:54","b":"21:18"}]},"3346":{"dias":"L","pres":"16:30","fin":"23:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"16:30","b":"23:30"}]},"3351":{"dias":"S","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3354":{"dias":"M","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3355":{"dias":"X","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3359":{"dias":"D","pres":"17:08","fin":"23:33","segs":[{"t":"T","n":"70324","o":"GB","d":"AV","a":"17:23","b":"18:10"},{"t":"T","n":"70319","o":"AV","d":"GB","a":"18:31","b":"19:18"},{"t":"T","n":"70326","o":"GB","d":"PR","a":"19:23","b":"20:46"},{"t":"T","n":"70327","o":"PR","d":"GB","a":"21:54","b":"23:18"}]},"3360":{"dias":"L","pres":"14:41","fin":"21:57","segs":[{"t":"T","n":"70220","o":"GB","d":"AV","a":"14:56","b":"15:48"},{"t":"T","n":"70221","o":"AV","d":"GB","a":"15:55","b":"16:42"},{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"}]},"3361":{"dias":"M","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3362":{"dias":"X","pres":"10:57","fin":"15:59","segs":[{"t":"T","n":"70469","o":"GB","d":"OV","a":"11:12","b":"12:05"},{"t":"T","n":"70573","o":"OV","d":"GB","a":"12:11","b":"12:56"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"GB","a":"14:38","b":"15:44"}]},"3363":{"dias":"J","pres":"06:42","fin":"12:33","segs":[{"t":"T","n":"70461","o":"GB","d":"OV","a":"07:12","b":"08:05","e":1},{"t":"T","n":"70565","o":"OV","d":"GB","a":"08:11","b":"08:56"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70307","o":"PR","d":"GB","a":"10:54","b":"12:18"}]},"3367":{"dias":"L","pres":"16:57","fin":"23:11","segs":[{"t":"T","n":"70481","o":"GB","d":"OV","a":"17:12","b":"18:05"},{"t":"T","n":"70585","o":"OV","d":"EB","a":"18:11","b":"18:30"},{"t":"T","n":"70485","o":"EB","d":"OV","a":"19:46","b":"20:05"},{"t":"T","n":"70589","o":"OV","d":"GB","a":"20:11","b":"20:56"},{"t":"T","n":"70489","o":"GB","d":"OV","a":"21:12","b":"22:05"},{"t":"T","n":"70593","o":"OV","d":"GB","a":"22:11","b":"22:56"}]},"3368":{"dias":"M","pres":"15:45","fin":"23:03","segs":[{"t":"T","n":"70421","o":"GB","d":"LA","a":"16:00","b":"17:23"},{"t":"T","n":"70424","o":"LA","d":"GB","a":"17:29","b":"18:48"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3378":{"dias":"V","pres":"05:20","fin":"10:33","segs":[{"t":"T","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09","e":1},{"t":"T","n":"70201","o":"CA","d":"GB","a":"06:16","b":"06:42"},{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20"},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"}]},"3381":{"dias":"L","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3382":{"dias":"M","pres":"12:08","fin":"16:33","segs":[{"t":"T","n":"70314","o":"GB","d":"CU","a":"12:23","b":"14:09"},{"t":"T","n":"70315","o":"CU","d":"GB","a":"14:30","b":"16:18"}]},"3383":{"dias":"X","pres":"06:53","fin":"13:57","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70205","o":"AV","d":"GB","a":"08:15","b":"09:01"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"},{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"}]},"3384":{"dias":"J","pres":"05:53","fin":"11:33","segs":[{"t":"T","n":"70302","o":"GB","d":"CU","a":"06:23","b":"08:13","e":1},{"t":"T","n":"70303","o":"CU","d":"PR","a":"08:18","b":"08:39"},{"t":"T","n":"70304","o":"PR","d":"CU","a":"09:00","b":"09:22"},{"t":"T","n":"70305","o":"CU","d":"GB","a":"09:30","b":"11:18"}]},"3385":{"dias":"V","pres":"05:30","fin":"11:11","segs":[{"t":"T","n":"70401","o":"GB","d":"LA","a":"06:00","b":"07:23","e":1},{"t":"T","n":"70404","o":"LA","d":"GB","a":"07:38","b":"08:44"},{"t":"T","n":"70465","o":"GB","d":"OV","a":"09:12","b":"10:05"},{"t":"T","n":"70569","o":"OV","d":"GB","a":"10:11","b":"10:56"}]},"3392":{"dias":"V","pres":"12:41","fin":"19:57","segs":[{"t":"T","n":"70216","o":"GB","d":"AV","a":"12:56","b":"13:46"},{"t":"T","n":"70217","o":"AV","d":"GB","a":"13:56","b":"14:42"},{"t":"T","n":"70222","o":"GB","d":"AV","a":"15:56","b":"16:46"},{"t":"T","n":"70223","o":"AV","d":"GB","a":"16:56","b":"17:42"},{"t":"T","n":"70226","o":"GB","d":"AV","a":"17:56","b":"18:46"},{"t":"T","n":"70227","o":"AV","d":"GB","a":"18:56","b":"19:42"}]},"3393":{"dias":"S","pres":"10:08","fin":"16:33","segs":[{"t":"T","n":"70310","o":"GB","d":"AV","a":"10:23","b":"11:10"},{"t":"T","n":"70307","o":"AV","d":"GB","a":"11:31","b":"12:18"},{"t":"T","n":"70316","o":"GB","d":"PR","a":"13:23","b":"14:46"},{"t":"T","n":"70315","o":"PR","d":"GB","a":"14:54","b":"16:18"}]},"3397":{"dias":"X","pres":"19:08","fin":"23:33","segs":[{"t":"T","n":"70326","o":"GB","d":"CU","a":"19:23","b":"21:09"},{"t":"T","n":"70327","o":"CU","d":"GB","a":"21:15","b":"23:18"}]},"3400":{"dias":"S","pres":"09:45","fin":"15:59","segs":[{"t":"T","n":"70409","o":"GB","d":"LA","a":"10:00","b":"11:23"},{"t":"T","n":"70412","o":"LA","d":"GB","a":"11:29","b":"12:48"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"EB","a":"14:38","b":"15:17"},{"t":"V","n":"70418","o":"EB","d":"GB","a":"15:19","b":"15:44"}]},"3401":{"dias":"D","pres":"06:35","fin":"10:03","segs":[{"t":"T","n":"70403","o":"GB","d":"LA","a":"07:05","b":"08:13","e":1},{"t":"T","n":"70406","o":"LA","d":"GB","a":"08:29","b":"09:48"}]},"3405":{"dias":"J","pres":"16:57","fin":"23:11","segs":[{"t":"T","n":"70481","o":"GB","d":"OV","a":"17:12","b":"18:05"},{"t":"T","n":"70585","o":"OV","d":"EB","a":"18:11","b":"18:30"},{"t":"T","n":"70485","o":"EB","d":"OV","a":"19:46","b":"20:05"},{"t":"T","n":"70589","o":"OV","d":"GB","a":"20:11","b":"20:56"},{"t":"T","n":"70489","o":"GB","d":"OV","a":"21:12","b":"22:05"},{"t":"T","n":"70593","o":"OV","d":"GB","a":"22:11","b":"22:56"}]},"3408":{"dias":"D","pres":"10:08","fin":"16:33","segs":[{"t":"T","n":"70310","o":"GB","d":"AV","a":"10:23","b":"11:10"},{"t":"T","n":"70307","o":"AV","d":"GB","a":"11:31","b":"12:18"},{"t":"T","n":"70316","o":"GB","d":"PR","a":"13:23","b":"14:46"},{"t":"T","n":"70315","o":"PR","d":"GB","a":"14:54","b":"16:18"}]},"3409":{"dias":"L","pres":"06:42","fin":"12:33","segs":[{"t":"T","n":"70461","o":"GB","d":"OV","a":"07:12","b":"08:05","e":1},{"t":"T","n":"70565","o":"OV","d":"GB","a":"08:11","b":"08:56"},{"t":"T","n":"70308","o":"GB","d":"PR","a":"09:23","b":"10:46"},{"t":"T","n":"70307","o":"PR","d":"GB","a":"10:54","b":"12:18"}]},"3414":{"dias":"S","pres":"18:41","fin":"00:10","segs":[{"t":"T","n":"70228","o":"GB","d":"AV","a":"18:56","b":"19:46"},{"t":"T","n":"70229","o":"AV","d":"GB","a":"19:56","b":"20:42"},{"t":"T","n":"70232","o":"GB","d":"AV","a":"20:56","b":"21:46"},{"t":"T","n":"70233","o":"AV","d":"GB","a":"21:56","b":"22:42"},{"t":"T","n":"70238","o":"GB","d":"CA","a":"22:56","b":"23:23"},{"t":"T","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3415":{"dias":"D","pres":"16:41","fin":"00:10","segs":[{"t":"T","n":"70224","o":"GB","d":"AV","a":"16:56","b":"17:46"},{"t":"T","n":"70225","o":"AV","d":"GB","a":"17:56","b":"18:42"},{"t":"T","n":"70230","o":"GB","d":"AV","a":"19:56","b":"20:46"},{"t":"T","n":"70231","o":"AV","d":"GB","a":"20:56","b":"21:42"},{"t":"T","n":"70236","o":"GB","d":"AV","a":"21:56","b":"22:46"},{"t":"T","n":"70237","o":"AV","d":"CA","a":"23:10","b":"23:28"},{"t":"V","n":"70237","o":"CA","d":"GB","a":"23:30","b":"23:55"}]},"3416":{"dias":"L","pres":"15:45","fin":"23:03","segs":[{"t":"T","n":"70421","o":"GB","d":"LA","a":"16:00","b":"17:23"},{"t":"T","n":"70424","o":"LA","d":"GB","a":"17:29","b":"18:48"},{"t":"T","n":"70429","o":"GB","d":"LA","a":"20:00","b":"21:23"},{"t":"T","n":"70432","o":"LA","d":"GB","a":"21:29","b":"22:48"}]},"3421":{"dias":"S","pres":"11:08","fin":"17:33","segs":[{"t":"V","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70312","o":"PR","d":"CU","a":"12:51","b":"13:13"},{"t":"T","n":"70313","o":"CU","d":"GB","a":"13:25","b":"15:18"},{"t":"T","n":"70320","o":"GB","d":"AV","a":"15:23","b":"16:10"},{"t":"T","n":"70253","o":"AV","d":"GB","a":"16:31","b":"17:18"}]},"3422":{"dias":"D","pres":"08:08","fin":"15:57","segs":[{"t":"T","n":"70306","o":"GB","d":"PR","a":"08:23","b":"09:46"},{"t":"T","n":"70305","o":"PR","d":"GB","a":"09:54","b":"11:18"},{"t":"T","n":"70314","o":"GB","d":"AV","a":"12:23","b":"13:10"},{"t":"T","n":"70311","o":"AV","d":"GB","a":"13:31","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"3423":{"dias":"L","pres":"11:30","fin":"18:30","segs":[{"t":"SC","n":"SC","o":"GB","d":"GB","a":"11:30","b":"18:30"}]},"3424":{"dias":"M","pres":"10:57","fin":"15:59","segs":[{"t":"T","n":"70469","o":"GB","d":"OV","a":"11:12","b":"12:05"},{"t":"T","n":"70573","o":"OV","d":"GB","a":"12:11","b":"12:56"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"GB","a":"14:38","b":"15:44"}]},"3425":{"dias":"X","pres":"10:41","fin":"17:33","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70252","o":"GB","d":"PR","a":"13:56","b":"15:20"},{"t":"T","n":"70253","o":"PR","d":"GB","a":"15:54","b":"17:18"}]},"3428":{"dias":"S","pres":"11:41","fin":"16:33","segs":[{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"},{"t":"T","n":"70252","o":"GB","d":"AV","a":"13:56","b":"14:45"},{"t":"V","n":"70315","o":"AV","d":"GB","a":"15:34","b":"16:18"}]},"3429":{"dias":"D","pres":"10:41","fin":"16:33","segs":[{"t":"T","n":"70212","o":"GB","d":"AV","a":"10:56","b":"11:46"},{"t":"T","n":"70213","o":"AV","d":"GB","a":"11:56","b":"12:42"},{"t":"T","n":"70252","o":"GB","d":"AV","a":"13:56","b":"14:45"},{"t":"V","n":"70315","o":"AV","d":"GB","a":"15:34","b":"16:18"}]},"3430":{"dias":"L","pres":"06:53","fin":"13:57","segs":[{"t":"T","n":"70206","o":"GB","d":"AV","a":"07:23","b":"08:10","e":1},{"t":"T","n":"70205","o":"AV","d":"GB","a":"08:15","b":"09:01"},{"t":"T","n":"70210","o":"GB","d":"AV","a":"09:56","b":"10:46"},{"t":"T","n":"70211","o":"AV","d":"GB","a":"10:56","b":"11:42"},{"t":"T","n":"70214","o":"GB","d":"AV","a":"11:56","b":"12:46"},{"t":"T","n":"70215","o":"AV","d":"GB","a":"12:56","b":"13:42"}]},"3431":{"dias":"M","pres":"05:20","fin":"10:33","segs":[{"t":"T","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09","e":1},{"t":"T","n":"70201","o":"CA","d":"GB","a":"06:16","b":"06:42"},{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20"},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"}]},"3432":{"dias":"X","pres":"05:30","fin":"11:11","segs":[{"t":"T","n":"70401","o":"GB","d":"LA","a":"06:00","b":"07:23","e":1},{"t":"T","n":"70404","o":"LA","d":"GB","a":"07:38","b":"08:44"},{"t":"T","n":"70465","o":"GB","d":"OV","a":"09:12","b":"10:05"},{"t":"T","n":"70569","o":"OV","d":"GB","a":"10:11","b":"10:56"}]},"3436":{"dias":"D","pres":"09:45","fin":"15:59","segs":[{"t":"T","n":"70409","o":"GB","d":"LA","a":"10:00","b":"11:23"},{"t":"T","n":"70412","o":"LA","d":"GB","a":"11:29","b":"12:48"},{"t":"T","n":"70415","o":"GB","d":"LA","a":"13:00","b":"14:23"},{"t":"T","n":"70418","o":"LA","d":"EB","a":"14:38","b":"15:17"},{"t":"V","n":"70418","o":"EB","d":"GB","a":"15:19","b":"15:44"}]},"3440":{"dias":"J","pres":"05:20","fin":"10:33","segs":[{"t":"T","n":"70200","o":"GB","d":"CA","a":"05:50","b":"06:09","e":1},{"t":"T","n":"70201","o":"CA","d":"GB","a":"06:16","b":"06:42"},{"t":"T","n":"70250","o":"GB","d":"PR","a":"06:56","b":"08:20"},{"t":"T","n":"70303","o":"PR","d":"GB","a":"08:54","b":"10:18"}]},"6020":{"dias":"L","pres":"09:00","fin":"15:57","segs":[{"t":"AC","n":"AC","o":"GB","d":"GB","a":"09:00","b":"11:23"},{"t":"T","n":"70312","o":"GB","d":"PR","a":"11:23","b":"12:46"},{"t":"T","n":"70311","o":"PR","d":"GB","a":"12:54","b":"14:18"},{"t":"T","n":"70218","o":"GB","d":"CA","a":"14:23","b":"14:49"},{"t":"T","n":"70219","o":"CA","d":"GB","a":"15:14","b":"15:42"}]},"6021":{"dias":"MXJV","pres":"08:45","fin":"15:45","segs":[{"t":"T","n":"70407","o":"GB","d":"LA","a":"09:00","b":"10:23"},{"t":"T","n":"70412","o":"LA","d":"GB","a":"11:29","b":"12:48"},{"t":"T","n":"70473","o":"GB","d":"OV","a":"13:12","b":"14:05"},{"t":"T","n":"70577","o":"OV","d":"GB","a":"14:11","b":"14:56"},{"t":"AC","n":"AC","o":"GB","d":"GB","a":"14:56","b":"15:45"}]}}}</script>
+<script>
+/* Motor de turnos: parsers de PDF (a partir de items de texto de pdf.js) y cálculos. */
+const Engine = (() => {
+  const ST = ['GB','OV','LA','EB','PR','AV','CU','CA'];
+  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás'};
+  const toMin = s => { const [h,m] = s.split(':').map(Number); return h*60+m; };
+  const fmt = m => { m = ((Math.round(m)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+  const dur = m => { const s = m<0?'-':''; m=Math.abs(Math.round(m)); return s+Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); };
+  // tiempo relativo a la presentación (para turnos que pasan de medianoche)
+  const rel = (t, base) => { let d = t - base; while (d < -60) d += 1440; return base + d; };
+
+  const LIMITE_CONDUCCION = 330, LIMITE_JORNADA = 433, MIN_REFRIGERIO = 45;
+
+  /* ---------- Gráfico de tareas ---------- */
+  // pages: [{items:[{s,x,y,w}]}]
+  function parseGrafico(pages) {
+    const out = { vigor: null, titulo: '', tareas: {} , avisos: [] };
+    for (const pg of pages) {
+      const it = pg.items.filter(i => i.s.trim());
+      for (const i of it) {
+        const m = i.s.match(/Entrada en vigor:\s*(\d\d)\/(\d\d)\/(\d{4})/);
+        if (m) out.vigor = `${m[3]}-${m[2]}-${m[1]}`;
+        if (/^Gij[oó]n - /.test(i.s) || /soterramiento/i.test(i.s)) out.titulo = i.s.trim();
+      }
+      const times = it.filter(i => i.x > 30 && i.x < 50 && /^\d\d:\d\d$/.test(i.s.trim())).sort((a,b)=>b.y-a.y);
+      for (let k = 0; k + 1 < times.length; k += 2) {
+        const top = times[k], bot = times[k+1];
+        const inR = i => i.y <= top.y + 0.5 && i.y >= bot.y - 0.5;
+        const clave = it.find(i => i.x < 32 && /^\d{4}$/.test(i.s.trim()) && inR(i));
+        if (!clave) { out.avisos.push('Bloque sin clave en '+top.s); continue; }
+        const dia = it.find(i => i.x >= 38 && i.x < 75 && /^[LMXJVSDF]+$/.test(i.s.trim()) && Math.abs(i.y - clave.y) < 2);
+        const jor = it.find(i => i.x > 545 && /^\d\d:\d\d$/.test(i.s.trim()) && Math.abs(i.y - top.y) < 3);
+        const body = it.filter(i => i.x >= 60 && i.x < 548 && inR(i) && i !== dia && !(i.x<75 && /^[LMXJVSDF]+$/.test(i.s.trim())));
+        // agrupar en filas por y
+        body.sort((a,b)=>b.y-a.y || a.x-b.x);
+        const rows = [];
+        for (const b of body) {
+          const r = rows.find(r => Math.abs(r.y - b.y) < 2.2);
+          if (r) r.items.push(b); else rows.push({y:b.y, items:[b]});
+        }
+        rows.sort((a,b)=>b.y-a.y);
+        const lines = rows.map(r => r.items.sort((a,b)=>a.x-b.x).map(i=>i.s.trim()).join(' ').replace(/\s+/g,' '));
+        const t = parseLineas(lines, top.s.trim(), bot.s.trim());
+        t.clave = clave.s.trim(); t.dias = dia ? dia.s.trim() : ''; t.jornadaPdf = jor ? jor.s.trim() : null;
+        if (t.jornadaPdf && toMin(t.jornadaPdf) !== ((toMin(t.fin)-toMin(t.pres)+1440)%1440)) out.avisos.push(`${t.clave}: jornada ${t.jornadaPdf} no cuadra con ${t.pres}-${t.fin}`);
+        if (out.tareas[t.clave]) out.avisos.push('Clave repetida '+t.clave);
+        out.tareas[t.clave] = t;
+      }
+    }
+    return out;
+  }
+
+  function parseLineas(lines, pres, fin) {
+    const segs = [];
+    lines.forEach((ln, idx) => {
+      let s = ln;
+      const nota = (s.match(/\*([^*]+)\*/)||[])[1] || '';
+      s = s.replace(/\*[^*]+\*/,'').trim();
+      const enc = (s.match(/>/g)||[]).length;
+      let times = s.match(/\d\d:\d\d/g) || [];
+      const sts = (s.match(/\b(GB|OV|LA|EB|PR|AV|CU|CA)\b/g) || []);
+      const tok = (s.match(/\b(V?J?\d{5}|V\d{5}|AC|SC)\b\s*$/)||[])[1] || (s.match(/\b(V?\d{5}|AC|SC)\b/)||[])[1] || '';
+      if (idx === 0 && times.length >= 3 && times[0] === pres) times = times.slice(1);
+      if (idx === lines.length-1 && times.length >= 3 && times[times.length-1] === fin) times = times.slice(0,-1);
+      if (times.length < 2) return;
+      let tipo = 'T', tren = tok;
+      if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || /\/\s*\//.test(s)) { tipo = 'SC'; tren = 'SC'; }
+      else if (/^V/.test(tok)) { tipo = 'V'; tren = tok.replace(/^VJ?/,''); }
+      segs.push({ tipo, tren, orig: sts[0]||'', dest: sts[sts.length-1]||'', dep: times[0], arr: times[1], nota, encender: idx===0 && enc>=3 });
+    });
+    return { pres, fin, segs };
+  }
+
+  /* ---------- Mensual (Notifica) ---------- */
+  const MESES = null;
+  function axisFor(items) {
+    // etiquetas 0,01..23,0 en una misma y
+    const cand = items.filter(i => /^(0|\d\d)$/.test(i.s.trim()));
+    const byY = {};
+    for (const c of cand) { const k = Math.round(c.y); (byY[k] = byY[k] || []).push(c); }
+    let best = null;
+    for (const k in byY) if (byY[k].length >= 20 && (!best || byY[k].length > best.length)) best = byY[k];
+    if (!best) return null;
+    best.sort((a,b)=>a.x-b.x);
+    const first = best[0], last = best[best.length-1];
+    const x0 = first.x + first.w/2, x24 = last.x + last.w/2;
+    return { x0, pph: (x24 - x0)/24, y: first.y };
+  }
+  function parseMensual(pages) {
+    const out = { nombre: '', desde: null, hasta: null, emitido: '', dias: {} };
+    for (const pg of pages) {
+      const it = pg.items.filter(i => i.s.trim()).map(i => ({...i, s: i.s.trim()}));
+      for (const i of it) {
+        const m = i.s.match(/Cuadro de servicio del \S+ (\d\d)\/(\d\d)\/(\d{4}) al \S+ (\d\d)\/(\d\d)\/(\d{4})/);
+        if (m) { out.desde = `${m[3]}-${m[2]}-${m[1]}`; out.hasta = `${m[6]}-${m[5]}-${m[4]}`; }
+        if (/^[A-ZÁÉÍÓÚÑ ]+, [A-ZÁÉÍÓÚÑ ]+$/.test(i.s) && !out.nombre) out.nombre = i.s;
+        if (/^\w+ \d\d\/\d\d\/\d{4} \d\d:\d\d$/.test(i.s)) out.emitido = i.s;
+      }
+      const ax = axisFor(it);
+      // filas de eje (arriba y abajo de la página): fuera
+      const ejeY = {};
+      for (const c of it.filter(i => /^(0|\d\d)$/.test(i.s))) { const k = Math.round(c.y); ejeY[k] = (ejeY[k]||0)+1; }
+      const enEje = i => (ejeY[Math.round(i.y)]||0) >= 15;
+      const fechas = it.filter(i => /^(Lunes|Martes|Mi[eé]rcoles|Jueves|Viernes|S[aá]bado|Domingo) \d\d\/\d\d\/\d{4}$/.test(i.s)).sort((a,b)=>b.y-a.y);
+      fechas.forEach((f, k) => {
+        const [d,mo,y] = f.s.split(' ')[1].split('/');
+        const fecha = `${y}-${mo}-${d}`;
+        const yTop = f.y + 9, yBot = k+1 < fechas.length ? fechas[k+1].y + 9 : -1e9;
+        const zone = it.filter(i => i !== f && i.y < yTop && i.y > yBot && !enEje(i) && !/,/.test(i.s) && !/^(GIJ|E G A|Cuadro|GIRHE)/.test(i.s));
+        const code = zone.find(i => i.x < 60 && /^(\d{4}|[A-Z]{2,4})$/.test(i.s));
+        const etiqueta = zone.filter(i => /^[A-Za-zÁÉÍÓÚáéíóúñ ]{5,}$/.test(i.s) && i.x > 100).map(i=>i.s).join(' ');
+        const dia = { fecha, codigo: code ? code.s : '', etiqueta, segs: null };
+        if (ax && code && /^\d{4}$/.test(code.s)) dia.segs = reconstruir(zone.filter(i => i !== code), ax);
+        if (out.dias[fecha] && !dia.codigo) return;
+        out.dias[fecha] = dia;
+      });
+    }
+    return out;
+  }
+  // fila gráfica del mensual -> tiempos, estaciones y etiquetas con su posición
+  function reconstruir(zone, ax) {
+    const mins = zone.filter(i => /^\d\d$/.test(i.s)).sort((a,b)=>a.x-b.x);
+    const sts = [];
+    for (const i of zone.filter(i => /^(GB|OV|LA|EB|PR|AV|CU|CA)+$/.test(i.s))) {
+      const parts = i.s.match(/.{2}/g), w = i.w/parts.length;
+      parts.forEach((p, k) => sts.push({ s: p, x: i.x + w*k + w/2 }));
+    }
+    sts.sort((a,b)=>a.x-b.x);
+    const labs = zone.filter(i => /^(V?\d{5}(\/\d\*?)?\*?|SC|AC|V\d{0,4})$/.test(i.s)).map(i => ({ s: i.s, x: i.x + i.w/2 })).sort((a,b)=>a.x-b.x);
+    if (!mins.length) return null;
+    const ts = mins.map(m => {
+      const xc = m.x + m.w/2, approx = (xc - ax.x0)/ax.pph*60, mm = +m.s;
+      let best = null;
+      for (let h = 0; h <= 24; h++) { const t = h*60+mm; if (best === null || Math.abs(t-approx) < Math.abs(best-approx)) best = t; }
+      return { t: fmt(best), x: xc };
+    });
+    return { tiempos: ts.map(t=>t.t), tx: ts.map(t=>t.x), estaciones: sts, etiquetas: labs.map(l=>l.s), lx: labs.map(l=>l.x) };
+  }
+
+  /* ---------- Cálculos ---------- */
+  function analizar(t) {
+    if (!t || !t.segs) return null;
+    const base = toMin(t.pres);
+    const S = t.segs.map(s => ({...s, a: rel(toMin(s.dep), base), b: rel(toMin(s.arr), base)}));
+    const finM = rel(toMin(t.fin), base);
+    const r = { jornada: finM - base, pausas: [], refrigerio: null, tramos: [], maxConduccion: 0, conduccionTotal: 0, viajero: 0, ac: 0, esSC: false };
+    if (S.length === 1 && S[0].tipo === 'SC') { r.esSC = true; return r; }
+    for (let i = 1; i < S.length; i++) {
+      const p = { desde: S[i-1].b, hasta: S[i].a, est: S[i].orig, min: S[i].a - S[i-1].b };
+      if (p.min > 0) r.pausas.push(p);
+    }
+    const largas = r.pausas.filter(p => p.min >= MIN_REFRIGERIO);
+    if (largas.length) r.refrigerio = largas.reduce((a,b)=> b.min > a.min ? b : a);
+    // conducción continuada: empieza con el primer tren conducido y solo la corta una parada de 45 min o más
+    // en una estación (el viajero no corta). Tras el primer corte, el resto llega hasta el final sin límite.
+    let cur = null, prevDrive = false;
+    const cierra = () => { if (cur && cur.fin != null) { cur.min = cur.fin - cur.ini; r.tramos.push(cur); } cur = null; };
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
+      if (i > 0 && S[i].a - S[i-1].b >= MIN_REFRIGERIO) { cierra(); prevDrive = false; }
+      if (s.tipo === 'T') { r.conduccionTotal += s.b - s.a; if (!cur) cur = { ini: s.a, fin: s.b }; cur.fin = s.b; prevDrive = true; }
+      else if (s.tipo === 'AC') { r.ac += s.b - s.a; if (prevDrive && cur) cur.fin = s.b; }
+      else if (s.tipo === 'V') { r.viajero += s.b - s.a; prevDrive = false; }
+    }
+    cierra();
+    r.maxConduccion = r.tramos.length ? r.tramos[0].min : 0;
+    r.maxTramo = r.tramos.reduce((m,x)=>Math.max(m,x.min),0);
+    r.cortado = r.tramos.length > 1;
+    return r;
+  }
+
+  /* ---------- Códigos de día ---------- */
+  function clasificar(codigo, etiqueta, grafico) {
+    const c = (codigo||'').toUpperCase();
+    if (/^[78]\d{3}$/.test(c)) { const h = +c.slice(1,3), d = +c.slice(3); return { tipo: 'MIL', clave: c, inicio: fmt(h*60), fin: fmt(h*60+d*60), horas: d }; }
+    if (c === 'LIBR' || c === 'DES' || c === 'D') return /detra/i.test(etiqueta||'') ? { tipo:'DD' } : { tipo:'DESC' };
+    if (c === 'DD') return { tipo:'DD' };
+    if (c === 'VA' || c === 'VAC' || c === 'V') return { tipo:'VA' };
+    if (c === 'LZ' || c === 'LZA') return { tipo:'LZ', anterior: c === 'LZA' };
+    if (c === 'DC' || c === 'DCA') return { tipo:'DC', anterior: c === 'DCA' };
+    if (c === 'LT') return { tipo:'LT' };
+    if (c === 'RM') return { tipo:'RM' };
+    if (c === 'F') return { tipo:'F' };
+    if (/^G\d{1,3}$/.test(c)) return { tipo:'TURNO', clave:c, tarea:null };
+    if (c === 'JT') return { tipo:'JT' };
+    if (/^\d{4}$/.test(c)) {
+      const t = grafico && grafico.tareas[c];
+      if (t && t.segs.length === 1 && t.segs[0].tipo === 'SC') return { tipo:'SC', clave:c, tarea:t };
+      return { tipo:'TURNO', clave:c, tarea:t || null };
+    }
+    return { tipo: c ? 'OTRO' : 'VACIO', etiqueta: etiqueta||c };
+  }
+
+  // tarea a partir de un 7mil o SC
+  const tareaMil = k => ({ pres: k.inicio, fin: k.fin, segs: [{tipo:'SC',tren:'SC',orig:'GB',dest:'GB',dep:k.inicio,arr:k.fin}] });
+
+  // lista de horas del gráfico (presentación, salidas, llegadas, fin) sin repetir
+  function horasDe(t) {
+    const h = [t.pres];
+    for (const s of t.segs) { for (const x of [s.dep, s.arr]) if (h[h.length-1] !== x) h.push(x); }
+    if (h[h.length-1] !== t.fin) h.push(t.fin);
+    return h;
+  }
+  const trenesCand = l => { const m = l.replace(/^V/,'').match(/^(\d{5})(?:\/(\d))?/); if (!m) return []; const r = [m[1]]; if (m[2]) r.push(m[1].slice(0,4)+m[2]); return r; };
+  // ¿el día del mensual difiere de la clave del gráfico? devuelve null si no se puede comparar
+  function difiere(tarea, rec) {
+    if (!tarea || !rec || !rec.tiempos.length) return false;
+    const a = horasDe(tarea), b = rec.tiempos;
+    const cruza = toMin(tarea.fin) < toMin(tarea.pres);
+    if (cruza && b.length === a.length - 1 && a.slice(0,-1).join() === b.join()) return false;
+    if (a.join() !== b.join()) return true;
+    const trenes = tarea.segs.filter(s => s.tipo==='T'||s.tipo==='V').map(s => s.tren);
+    const labs = rec.etiquetas.filter(l => /\d{5}/.test(l));
+    if (labs.length === trenes.length) return labs.some((l,i) => !trenesCand(l).includes(trenes[i]));
+    return false;
+  }
+  // segmentos a partir del mensual (cuando el día no coincide con el gráfico)
+  function tareaDesdeMensual(rec) {
+    if (!rec || rec.tiempos.length < 3) return null;
+    const T = rec.tiempos.map((t,i)=>({t, x: rec.tx[i]}));
+    const pres = T.shift(), fin = T.pop();
+    if (T.length % 2) return null;
+    const near = x => rec.estaciones.reduce((b,s)=> !b || Math.abs(s.x-x) < Math.abs(b.x-x) ? s : b, null);
+    const segs = [];
+    for (let i = 0; i + 1 < T.length; i += 2) {
+      const d = T[i], a = T[i+1];
+      const li = rec.lx.findIndex((x,k) => x >= d.x - 6 && x <= a.x + 6 && !segs.some(s => s._li === k));
+      const lab = li >= 0 ? rec.etiquetas[li] : '';
+      let tipo = 'T', tren = lab;
+      if (lab === 'AC') tipo = 'AC'; else if (lab === 'SC') tipo = 'SC'; else if (/^V/.test(lab)) { tipo = 'V'; tren = lab.slice(1); }
+      tren = (trenesCand(tren)[0]) || tren;
+      const o = near(d.x), de = near(a.x);
+      segs.push({ tipo, tren, orig: o ? o.s : '', dest: de ? de.s : '', dep: d.t, arr: a.t, nota: '', encender: false, _li: li });
+    }
+    segs.forEach(s => delete s._li);
+    return { pres: pres.t, fin: fin.t, segs, origen: 'mensual' };
+  }
+
+  function linea(seg) {
+    const s = [seg.orig, seg.dest];
+    if (s.includes('LA')) return 'LA';
+    if (s.includes('OV') || s.includes('EB')) return 'OV';
+    if (s.some(x => ['CU','PR','AV','CA'].includes(x))) return 'CU';
+    return 'GB';
+  }
+
+  return { ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, horasDe, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+
+</script>
+<script>
+{
+const E = Engine;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const LETRA = ['D','L','M','X','J','V','S'];
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseISO = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate()+n); return iso(d); };
+const COLOR = { LA:'var(--la)', OV:'var(--ov)', CU:'var(--cu)', GB:'var(--brand2)' };
+// Festivos de Gijón (nacionales, Asturias y locales). Fuente: BOE, BOPA (vía cuestioneslaborales.es)
+const FESTIVOS = {
+  '2026-01-01':'Año Nuevo','2026-01-06':'Reyes','2026-02-17':'Antroxu (local)','2026-04-02':'Jueves Santo','2026-04-03':'Viernes Santo','2026-05-01':'Fiesta del Trabajo','2026-06-29':'San Pedro (local)','2026-08-15':'La Asunción','2026-09-08':'Día de Asturias','2026-10-12':'Fiesta Nacional','2026-11-02':'Todos los Santos (trasladado)','2026-12-07':'Constitución (trasladado)','2026-12-08':'Inmaculada','2026-12-25':'Navidad',
+  '2027-01-01':'Año Nuevo','2027-01-06':'Reyes','2027-02-09':'Antroxu (local)','2027-03-25':'Jueves Santo','2027-03-26':'Viernes Santo','2027-05-01':'Fiesta del Trabajo','2027-06-29':'San Pedro (local)','2027-08-16':'La Asunción (trasladado)','2027-09-08':'Día de Asturias','2027-10-12':'Fiesta Nacional','2027-11-01':'Todos los Santos','2027-12-06':'Constitución','2027-12-08':'Inmaculada','2027-12-25':'Navidad'
+};
+const DESCANSO_MIN = 14*60, DESCANSO_ABS = 12*60;
+const FRANJA = { M:'Mañana', I:'Intermedio', T:'Tarde' };
+const TIPO_TXT = { TURNO:'Turno', SC:'Reserva (SC)', MIL:'Reserva', DESC:'Descanso', DD:'Descanso detraíble', VA:'Vacaciones', JT:'Jornada de transición', LZ:'Licencia de libre disposición', DC:'Descanso compensatorio', LT:'Licencia de traslado', RM:'Reconocimiento médico', F:'Formación', OTRO:'Otro', VACIO:'Sin datos' };
+
+/* ---------- datos base ---------- */
+const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tareas[k]; t[k] = { clave:k, dias:x.dias, pres:x.pres, fin:x.fin, segs:x.segs.map(s=>({tipo:s.t,tren:s.n,orig:s.o,dest:s.d,dep:s.a,arr:s.b,nota:s.x||'',encender:!!s.e})) }; } return { vigor:g.vigor, titulo:g.titulo, tareas:t, base:true }; };
+const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
+
+const SOLO = !!window.__SOLO;
+let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
+let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
+
+const graficos = () => [BASE, ...S.graficos].sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
+const graficoPara = f => { let g = null; for (const x of graficos()) if (x.vigor <= f) g = x; return g || graficos()[0]; };
+
+/* ---------- guardado: db por persona, si no localStorage ---------- */
+const Store = {
+  db: null, uid: null, puedeCompartir: false, cola: Promise.resolve(), sucio: new Set(), ultimo: {},
+  base() { return `data/users/${this.uid}`; },
+  async init() {
+    try { const l = localStorage.getItem('turnos-estado'); if (l) Object.assign(S, JSON.parse(l)); } catch {}
+    render();
+    try {
+      const db = await claude.use('db'), user = await claude.use('user');
+      const uid = user && await user.id();
+      if (!db || !uid) return this.aviso();
+      this.db = db; this.uid = uid;
+      try { this.puedeCompartir = !!(await user.canEdit()); } catch {}
+      const to = setTimeout(() => this.aviso('No se pudo conectar con tus datos guardados todavía.'), 10000);
+      const snap = await db.doc(`${this.base()}/estado`).get();
+      const años = await db.collection(this.base()).get();
+      const comp = await db.doc('compartido/graficos').get();
+      const priv = await db.doc(`${this.base()}/graficos`).get();
+      clearTimeout(to);
+      let dias = {};
+      if (snap.exists) { const d = snap.data(); S.perfil = d.perfil || S.perfil; S.cambios = JSON.parse(d.cambios || '[]'); if (d.dias) { dias = JSON.parse(d.dias); this.sucio.add('migrar'); } }
+      for (const doc of años.docs) if (/^anio-\d{4}$/.test(doc.id)) { const x = JSON.parse(doc.data().dias || '{}'); Object.assign(dias, x); this.ultimo[doc.id] = doc.data().dias; }
+      if (snap.exists || años.docs.some(d => /^anio-/.test(d.id))) S.dias = dias;
+      else if (Object.keys(S.dias).length) this.sucio.add('estado');
+      const lista = [];
+      if (comp.exists) for (const g of JSON.parse(comp.data().lista || '[]')) lista.push({ ...g, compartido: true });
+      if (priv.exists) for (const g of JSON.parse(priv.data().lista || '[]')) if (!lista.some(x => x.vigor === g.vigor)) lista.push(g);
+      S.graficos = lista;
+      $('#modo').textContent = 'Guardado en tu cuenta';
+      if (this.sucio.size) this.guardar(['estado']);
+      render();
+    } catch (e) { this.aviso(); }
+  },
+  aviso(t) { $('#modo').textContent = t || (SOLO ? 'Guardado en este móvil. Haz copia de seguridad de vez en cuando.' : 'Guardado solo en este navegador'); },
+  guardar(que = ['estado']) {
+    que.forEach(q => this.sucio.add(q));
+    try { localStorage.setItem('turnos-estado', JSON.stringify(S)); } catch {}
+    if (!this.db) return;
+    clearTimeout(this.t);
+    this.t = setTimeout(() => {
+      const pend = [...this.sucio]; this.sucio.clear();
+      this.cola = this.cola.then(async () => {
+        try {
+          if (pend.includes('estado') || pend.includes('migrar')) {
+            const porAño = {};
+            for (const f in S.dias) (porAño['anio-' + f.slice(0,4)] = porAño['anio-' + f.slice(0,4)] || {})[f] = S.dias[f];
+            for (const k of Object.keys(this.ultimo)) if (!porAño[k]) porAño[k] = {};
+            for (const k in porAño) {
+              const txt = JSON.stringify(porAño[k]);
+              if (this.ultimo[k] === txt) continue;
+              await this.db.doc(`${this.base()}/${k}`).set({ dias: txt });
+              this.ultimo[k] = txt;
+            }
+            await this.db.doc(`${this.base()}/estado`).set({ perfil: S.perfil, cambios: JSON.stringify(S.cambios.slice(-600)) });
+          }
+          if (pend.includes('graficos')) {
+            const comp = S.graficos.filter(g => g.compartido), priv = S.graficos.filter(g => !g.compartido);
+            if (this.puedeCompartir) await this.db.doc('compartido/graficos').set({ lista: JSON.stringify(comp.map(({compartido, ...g}) => g)) });
+            await this.db.doc(`${this.base()}/graficos`).set({ lista: JSON.stringify(priv) });
+          }
+          $('#modo').textContent = 'Guardado en tu cuenta';
+        } catch (e) { $('#modo').textContent = 'No se pudo guardar en tu cuenta (' + (e && e.code || 'error') + '). Queda en este navegador.'; }
+      });
+    }, 600);
+  }
+};
+
+/* ---------- resolver un día ---------- */
+function plazoMil(fecha, codigo) {
+  const h = +codigo.slice(1,3);
+  return h < 14 ? new Date(parseISO(addDays(fecha,-1)).setHours(19,0,0,0)) : new Date(parseISO(fecha).setHours(10,0,0,0));
+}
+function resolver(fecha) {
+  const r = S.dias[fecha] || {};
+  const g = graficoPara(fecha);
+  const k = E.clasificar(r.codigo, r.etiqueta, g);
+  const o = { fecha, rec: r, k, tipo: k.tipo, codigo: r.codigo || '', tarea: null, an: null, flags: [] };
+  if (r.override) o.tarea = r.override;
+  else if (k.tipo === 'TURNO' || k.tipo === 'SC') o.tarea = k.tarea;
+  else if (k.tipo === 'MIL') o.tarea = E.tareaMil(k);
+  if ((k.tipo === 'TURNO') && !k.tarea && !r.override && r.origenDetalle !== 'la app anterior' && r.origen !== 'historico') o.flags.push({ t:'La clave '+r.codigo+' no está en el gráfico', c:'b' });
+  if (r.milOrig) {
+    o.mil = r.milOrig;
+    if (k.tipo !== 'MIL') o.milEstado = 'pinchado';
+    else if (r.milEstado === 'librado') o.milEstado = 'librado';
+    else if (r.milEstado === 'trabajado') o.milEstado = 'trabajado';
+    else o.milEstado = new Date() > plazoMil(fecha, r.milOrig) ? 'librado' : 'pendiente';
+    o.milAuto = k.tipo === 'MIL' && !r.milEstado && o.milEstado === 'librado';
+  }
+  if (r.ddOrig && k.tipo !== 'DD') o.ddPinchado = true;
+  if (o.tarea) {
+    o.an = E.analizar(o.tarea);
+    if (r.finReal) o.jornadaReal = (E.toMin(r.finReal) - E.toMin(o.tarea.pres) + 1440) % 1440;
+    const jor = o.jornadaReal ?? o.an.jornada;
+    o.trabaja = true; // un 7mil librado cuenta con su horario para todo (descanso, jornada)
+    if (o.trabaja) {
+      o.excesoPrevisto = Math.max(0, o.an.jornada - E.LIMITE_JORNADA);
+      o.exceso = Math.max(0, jor - E.LIMITE_JORNADA);
+      o.reclamar = o.jornadaReal != null ? Math.max(0, o.jornadaReal - Math.max(o.an.jornada, E.LIMITE_JORNADA)) : 0;
+      const p = E.toMin(o.tarea.pres); o.franja = p < 690 ? 'M' : p < 900 ? 'I' : 'T';
+      if (o.an.maxConduccion > E.LIMITE_CONDUCCION) o.flags.push({ t:'Conducción continuada de '+E.dur(o.an.maxConduccion)+' antes del refrigerio (máx. 5:30)', c:'b' });
+      if (o.reclamar) o.flags.push({ t:'Exceso de '+E.dur(o.reclamar)+' para reclamar a Programación (jornada real '+E.dur(jor)+')', ts:'Exceso de jornada: '+E.dur(o.reclamar), c:'b' });
+      if (o.excesoPrevisto) o.flags.push({ t:'Exceso de jornada previsto: '+E.dur(o.excesoPrevisto)+' (jornada '+E.dur(o.an.jornada)+'; ya previsto, no hay que reclamarlo)', ts:'Exceso de jornada: '+E.dur(o.excesoPrevisto), c:'w' });
+    }
+  }
+  const dc = DESC_MAP[fecha];
+  if (dc) { o.descanso = dc; if (dc.efectivo < DESCANSO_ABS) o.flags.push({ t:`Descanso entre jornadas de ${E.dur(dc.efectivo)} (mínimo 12 h)`, c:'b' }); else if (dc.merma) o.flags.push({ t:`Descanso de ${E.dur(dc.efectivo)} desde el ${fechaCorta(dc.desde)}: ${E.dur(dc.merma)} de merma (menos de 14 h)${dc.noCuenta?'. No se suma porque el 7mil está librado':''}`, c:'w' }); }
+  if (FESTIVOS[fecha]) o.festivo = FESTIVOS[fecha];
+  if (r.difiere) o.flags.push({ t:'Este día no coincide con el gráfico de tareas: se usa lo que dice '+(r.origenDetalle||'la asignación'), c:'w' });
+  return o;
+}
+// cuenta como día trabajado para los 215
+const trabajado = o => (o.tipo === 'TURNO' || o.tipo === 'SC' || o.tipo === 'JT' || o.tipo === 'MIL' || o.tipo === 'F' || o.tipo === 'RM' || o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LT' || (o.tipo === 'OTRO' && o.rec.cuenta));
+
+/* ---------- descanso entre jornadas ---------- */
+let DESC_MAP = {};
+function calcDescansos() {
+  DESC_MAP = {};
+  const fechas = Object.keys(S.dias).sort();
+  let last = null, libres = 0, prevF = null;
+  for (const f of fechas) {
+    if (prevF && addDays(prevF, 1) !== f) { last = null; libres = 0; }
+    prevF = f;
+    const o = resolver(f);
+    if (o.tarea) { // un 7mil librado se indica, pero su merma no se suma
+      const d0 = parseISO(f).getTime(), pres = E.toMin(o.tarea.pres);
+      const ini = d0 + pres*60000;
+      let finM = E.toMin(o.rec.finReal || o.tarea.fin); if (finM < pres) finM += 1440;
+      if (last) {
+        const gap = Math.round((ini - last.fin)/60000), efectivo = gap - libres*1440;
+        if (efectivo < DESCANSO_MIN) DESC_MAP[f] = { gap, efectivo, libres, desde: last.f, noCuenta: o.milEstado === 'librado' || last.librado, merma: efectivo >= DESCANSO_ABS ? DESCANSO_MIN - efectivo : DESCANSO_MIN - efectivo };
+      }
+      last = { f, fin: d0 + finM*60000, librado: o.milEstado === 'librado' }; libres = 0;
+    } else if (o.tipo === 'DESC' || o.tipo === 'VA' || o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LT' || (o.tipo === 'DD' && !o.ddPinchado)) libres++;
+    else if (o.tipo === 'JT' || o.tipo === 'F' || o.tipo === 'RM' || o.tipo === 'VACIO' || o.tipo === 'OTRO') { last = null; libres = 0; }
+  }
+}
+
+/* ---------- ciclos de DD ---------- */
+function ciclosDD(anio) {
+  const fechas = Object.keys(S.dias).filter(f => f.startsWith(anio) && S.dias[f].ddOrig).sort();
+  const ciclos = []; let cur = [];
+  for (const f of fechas) { if (cur.length && addDays(cur[cur.length-1],1) !== f) { ciclos.push(cur); cur = []; } cur.push(f); }
+  if (cur.length) ciclos.push(cur);
+  return ciclos;
+}
+function avisosDD(anio) {
+  const out = []; let total = 0;
+  for (const c of ciclosDD(anio)) {
+    const p = c.filter(f => resolver(f).ddPinchado);
+    total += p.length;
+    if (p.length > 1) out.push(`Ciclo del ${fechaCorta(c[0])}: te han pinchado ${p.length} DD (máximo 1 por ciclo).`);
+    if (c.length === 3 && p.includes(c[1])) out.push(`El ${fechaCorta(c[1])} es el DD del medio del ciclo: no se puede pinchar.`);
+    if (c.length !== 3) out.push(`El ciclo de DD del ${fechaCorta(c[0])} tiene ${c.length} días (lo normal son 3).`);
+  }
+  if (total > 4) out.push(`Llevas ${total} DD pinchados este año (máximo 4).`);
+  return { avisos: out, total };
+}
+const fechaCorta = f => { const d = parseISO(f); return `${d.getDate()} de ${MESES[d.getMonth()]}`; };
+const fechaLarga = f => { const d = parseISO(f); return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; };
+
+/* ---------- vistas ---------- */
+function render() {
+  calcDescansos();
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-'+vista));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
+  const t = $('#titulo'), st = $('#sub');
+  if (vista === 'cal') { t.textContent = MESES[mes.m][0].toUpperCase()+MESES[mes.m].slice(1)+' '+mes.y; st.textContent = S.perfil.nombre || 'Mis turnos · Gijón'; renderCal(); renderPrevia(); }
+  if (vista === 'dia') { const d = parseISO(sel); t.textContent = DIAS[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MESES[d.getMonth()].slice(0,3); st.textContent = fechaLarga(sel)+' de '+d.getFullYear(); renderDia(); }
+  if (vista === 'res') { t.textContent = 'Resumen ' + mes.y; st.textContent = 'Año natural'; renderRes(); }
+  if (vista === 'dat') { t.textContent = 'Datos'; st.textContent = 'Gráficos, mensual, asignas y perfil'; renderDat(); }
+  $('#prev').style.visibility = $('#next').style.visibility = (vista === 'cal' || vista === 'dia' || vista === 'res') ? 'visible' : 'hidden';
+}
+
+function horasTxt(o) {
+  if (!o.tarea) return o.tipo === 'DD' ? 'detraíble' : o.tipo === 'OTRO' ? (o.rec.etiqueta || '') : '';
+  return o.tarea.pres + '\n' + o.tarea.fin;
+}
+function renderCal() {
+  const hoy = iso(new Date());
+  const first = new Date(mes.y, mes.m, 1), off = (first.getDay()+6)%7, n = new Date(mes.y, mes.m+1, 0).getDate();
+  let h = '';
+  for (let i = 0; i < off; i++) h += '<div class="d out"></div>';
+  for (let d = 1; d <= n; d++) {
+    const f = `${mes.y}-${pad(mes.m+1)}-${pad(d)}`, o = resolver(f);
+    let code = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : ({DESC:'Desc.',DD:'DD',VA:'VA',JT:'JT',VACIO:''}[o.tipo] ?? o.codigo);
+    let sub = horasTxt(o);
+    if (o.mil && o.milEstado === 'librado') sub = 'librado';
+    if (o.mil && o.milEstado === 'pendiente') sub = o.tarea ? o.tarea.pres+'\n¿?' : '';
+    if (o.mil && o.milEstado === 'trabajado') sub = o.tarea ? o.tarea.pres+'\nreserva' : '';
+    let bar = '';
+    if (o.tarea && o.tipo === 'TURNO') bar = '<span class="bar">' + o.tarea.segs.filter(s=>s.tipo==='T').map(s => `<i style="background:${COLOR[E.linea(s)]}"></i>`).join('') + '</span>';
+    const fl = o.flags.find(x=>x.c==='b') ? '<span class="flag b">!</span>' : o.descanso ? '<span class="flag">z</span>' : o.rec.difiere ? '<span class="flag">≠</span>' : o.flags.length ? '<span class="flag">!</span>' : (o.ddPinchado ? '<span class="flag b">P</span>' : '');
+    const cls = ['d','t-'+o.tipo, f===hoy?'hoy':'', f===sel?'sel':'', o.festivo?'fest':'', o.rec.origen==='manual'?'man':''].join(' ');
+    const fr = o.franja ? `<i class="fr fr-${o.franja}" title="${FRANJA[o.franja]}">${o.franja}</i>` : '';
+    h += `<button class="${cls}" data-f="${f}" aria-label="${esc(fechaLarga(f)+' '+code+(o.festivo?' festivo':''))}" aria-pressed="${f===sel}"><span class="n"><b>${d}</b></span>${fr}<span class="c">${esc(code)}</span><span class="h">${esc(sub)}</span>${bar}${fl}</button>`;
+  }
+  $('#cal').innerHTML = h;
+  // banner de plazos 7mil
+  const ahora = new Date(); const b = [];
+  for (let i = 0; i < 3; i++) {
+    const f = addDays(iso(ahora), i), o = resolver(f);
+    if (o.milEstado === 'pendiente') { const p = plazoMil(f, o.mil); b.push(`El ${o.mil} del ${fechaLarga(f).toLowerCase()} pueden pincharlo hasta ${p.getDate()===ahora.getDate()?'hoy':'el '+fechaCorta(iso(p))} a las ${pad(p.getHours())}:00. Si no cambias nada, se marcará como librado.`); }
+  }
+  $('#banner').innerHTML = b.map(x=>`<div class="banner">${esc(x)}</div>`).join('');
+  const vac = !Object.keys(S.dias).length;
+  $('#vacio').style.display = vac ? 'block' : 'none';
+}
+
+function renderPrevia() {
+  const o = resolver(sel), t = o.tarea, an = o.an, el = $('#previa');
+  if (!sel.startsWith(`${mes.y}-${pad(mes.m+1)}`)) { el.innerHTML = ''; return; }
+  let h = `<div class="card previa"><div class="ph"><div><b class="pd">${esc(fechaLarga(sel))}</b>${o.festivo?` <span class="chip fe">Festivo: ${esc(o.festivo)}</span>`:''}</div></div>`;
+  const titulo = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo] || 'Sin datos');
+  h += `<div class="pr"><span class="pc">${esc(titulo)}</span><span class="note">${esc(TIPO_TXT[o.tipo]||'')}${o.franja?' · '+FRANJA[o.franja]:''}${o.mil?' · '+esc(o.mil)+' '+esc(o.milEstado):''}${o.ddPinchado?' · DD pinchado':''}</span></div>`;
+  if (o.rec.origen === 'manual') { const c = S.cambios.filter(x => x.fecha === sel).pop(); h += `<p class="manp"><b>Cambiado a mano</b>${o.rec.anterior && o.rec.anterior.codigo ? ': antes tenías ' + esc(o.rec.anterior.codigo) : ''}${c ? ' · ' + esc(c.motivo) + (c.quien ? ' (' + esc(c.quien) + ')' : '') : ''}</p>`; }
+  if (t && an) {
+    const fila = (k, v) => `<div class="pf"><span>${k}</span><b>${v}</b></div>`;
+    const lugar = e => esc(E.ST_NAME[e] || e);
+    h += '<div class="pfs">';
+    h += fila('Presentación', `${esc(t.pres)} · ${lugar(t.segs[0].orig)}`);
+    h += fila(o.rec.finReal ? 'Finalización real' : 'Finalización', esc(o.rec.finReal || t.fin) + (o.rec.finReal ? ` <span class="note">(prevista ${esc(t.fin)})</span>` : ''));
+    h += fila('Jornada', E.dur(o.jornadaReal ?? an.jornada));
+    if (!an.esSC) {
+      h += fila('Refrigerio', an.refrigerio ? `${E.fmt(an.refrigerio.desde)}–${E.fmt(an.refrigerio.hasta)} en ${lugar(an.refrigerio.est)} (${E.dur(an.refrigerio.min)})` : 'No');
+      const otras = an.pausas.filter(x => x !== an.refrigerio && x.min > 25);
+      for (const x of otras) h += fila('Otra parada', `${E.fmt(x.desde)}–${E.fmt(x.hasta)} en ${lugar(x.est)} (${E.dur(x.min)})`);
+      h += fila('Trenes', t.segs.filter(x=>x.tipo==='T'||x.tipo==='V').map(x => `${x.tipo==='V'?'V':''}${esc(x.tren)}`).join(', '));
+    }
+    h += '</div>';
+  } else if (o.rec.etiqueta) h += `<p class="note">${esc(o.rec.etiqueta)}</p>`;
+  for (const f of o.flags) h += `<p class="${f.c==='b'?'bad':'warn'}" style="margin:4px 0"><b>${esc(f.ts||f.t)}</b></p>`;
+  if (o.rec.nota) h += `<p class="note">Nota: ${esc(o.rec.nota)}</p>`;
+  h += `<div class="acts"><button class="btn p" data-a="verdia">Ver día</button><button class="btn" data-a="cambiar">Cambiar turno</button></div></div>`;
+  el.innerHTML = h;
+}
+
+function timeline(t, an) {
+  const base = E.toMin(t.pres); let fin = E.toMin(t.fin); if (fin < base) fin += 1440;
+  const W = Math.max(fin - base, 1), x = m => { let v = m; if (v < base - 60) v += 1440; return ((v - base)/W*100).toFixed(2); };
+  let h = '<div class="tl" aria-hidden="true"><div class="ax"></div>';
+  for (const s of t.segs) {
+    const a = +x(E.toMin(s.dep)), b = +x(E.toMin(s.arr));
+    h += `<div class="sg ${s.tipo}" style="left:${a}%;width:${Math.max(b-a,0.8)}%;background:${COLOR[E.linea(s)]}"></div>`;
+  }
+  if (an && an.refrigerio) { const a = +x(an.refrigerio.desde), b = +x(an.refrigerio.hasta); h += `<div class="rf" style="left:${a}%;width:${b-a}%"></div>`; }
+  h += `<span class="tk" style="left:0;transform:none">${t.pres}</span><span class="tk" style="right:0;left:auto;transform:none">${t.fin}</span>`;
+  return h + '</div>';
+}
+function meter(v, max) { const p = Math.min(100, v/max*100); return `<div class="meter"><i class="${v>max?'b':p>90?'w':''}" style="width:${p}%"></i></div>`; }
+
+function renderDia() {
+  const o = resolver(sel), r = o.rec, t = o.tarea, an = o.an;
+  const g = graficoPara(sel);
+  let chips = `<span class="chip">${esc(TIPO_TXT[o.tipo]||o.tipo)}</span>`;
+  if (o.festivo) chips += ` <span class="chip fe">Festivo: ${esc(o.festivo)}</span>`;
+  if (o.franja) chips += ` <span class="chip">${FRANJA[o.franja]}</span>`;
+  if (r.origen) chips += ` <span class="chip ${r.origen==='manual'?'man':''}">${esc({mensual:'Del mensual',asigna:'Del asigna',historico:'Cargado de la app anterior',manual:'Cambiado a mano'+(r.anterior&&r.anterior.codigo?' (antes '+r.anterior.codigo+')':'')}[r.origen]||r.origen)}</span>`;
+  if (o.mil) chips += ` <span class="chip ${o.milEstado==='librado'?'g':o.milEstado==='pinchado'?'r':'w'}">${esc(o.mil)} ${esc(o.milEstado)}${o.milAuto?' (automático)':''}</span>`;
+  if (o.ddPinchado) chips += ` <span class="chip r">DD pinchado</span>`;
+  let h = `<div class="card"><div class="dhead"><h2>${esc(o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo]||'Sin datos'))}</h2><div>${chips}</div></div>`;
+  if (o.tipo === 'TURNO' && t && t.dias) h += `<p class="note">Tarea de ${esc(t.dias)} · gráfico en vigor desde ${esc(g.vigor.split('-').reverse().join('/'))}</p>`;
+  for (const f of o.flags) h += `<p class="${f.c==='b'?'bad':'warn'}"><b>${esc(f.t)}</b></p>`;
+  if (r.etiqueta && !t) h += `<p class="note">${esc(r.etiqueta)}</p>`;
+  if (t && an) {
+    const jor = o.jornadaReal ?? an.jornada;
+    h += `<div class="kpis">
+      <div class="kpi"><label>Presentación</label><b>${esc(t.pres)}</b></div>
+      <div class="kpi"><label>Finalización${r.finReal?' real':''}</label><b>${esc(r.finReal||t.fin)}</b>${r.finReal?`<div class="note">prevista ${esc(t.fin)}</div>`:''}</div>
+      <div class="kpi"><label>Jornada (máx. 7:13)</label><b>${E.dur(jor)}</b>${meter(jor,E.LIMITE_JORNADA)}${o.exceso?`<div class="${o.reclamar?'bad':'warn'}">Exceso ${E.dur(o.exceso)}${o.reclamar?' · reclamar '+E.dur(o.reclamar):''}</div>`:''}</div>
+      ${o.descanso?`<div class="kpi"><label>Descanso previo (mín. 14 h)</label><b class="${o.descanso.efectivo<DESCANSO_ABS?'bad':'warn'}">${E.dur(o.descanso.efectivo)}</b><div class="note">merma ${E.dur(o.descanso.merma)}</div></div>`:''}
+      ${an.esSC ? '' : `<div class="kpi"><label>Conducción continuada${an.cortado?' hasta el refrigerio':''} (máx. 5:30)</label><b>${E.dur(an.maxConduccion)}</b>${meter(an.maxConduccion,E.LIMITE_CONDUCCION)}${an.cortado?`<div class="note">después: ${E.dur(an.tramos.slice(1).reduce((m,x)=>m+x.min,0))} sin límite</div>`:''}</div>
+      <div class="kpi"><label>Refrigerio</label><b>${an.refrigerio ? E.dur(an.refrigerio.min) : 'No'}</b><div class="note">${an.refrigerio ? 'en '+esc(E.ST_NAME[an.refrigerio.est]||an.refrigerio.est)+' · '+E.fmt(an.refrigerio.desde)+'–'+E.fmt(an.refrigerio.hasta) : 'sin parada de 45 min'}</div></div>
+      <div class="kpi"><label>Minutos Tren</label><b>${E.dur(an.conduccionTotal)}</b><div class="note">${an.viajero?'viajero '+E.dur(an.viajero)+' · ':''}${an.ac?'AC '+E.dur(an.ac):''}</div></div>`}
+    </div>`;
+    h += timeline(t, an);
+    h += '<ul class="segs">';
+    h += `<li><span class="tm">${esc(t.pres)}</span><span class="tx"><b>Presentación</b> en ${esc(E.ST_NAME[t.segs[0].orig]||t.segs[0].orig)}<small>${t.segs[0].encender?'Enciendes el tren (30 min de preparación)':'Revisiones antes de salir'}</small></span><span></span></li>`;
+    t.segs.forEach((s, i) => {
+      if (i > 0) {
+        const p = an.pausas.find(p => E.fmt(p.hasta) === s.dep && p.est === s.orig);
+        if (p) h += `<li class="pz ${an.refrigerio===p?'ref':''}"><span></span><span>${an.refrigerio===p?'Refrigerio':'Parada'} de ${E.dur(p.min)} en ${esc(E.ST_NAME[p.est]||p.est)}</span><span></span></li>`;
+      }
+      const ln = E.linea(s);
+      const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? 'De viajero' : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
+      const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
+      h += `<li><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren) : esc(s.tipo)}</span></li>`;
+    });
+    h += `<li><span class="tm">${esc(t.fin)}</span><span class="tx"><b>Finalización</b><small>Revisiones al llegar</small></span><span></span></li></ul>`;
+  } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
+  h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
+  if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) h += `<button class="btn" data-a="finreal">Hora real de salida</button>`;
+  if (o.mil && o.tipo === 'MIL') h += `<button class="btn ${o.milEstado==='librado'?'':'a'}" data-a="librado">Marcar librado</button><button class="btn" data-a="trabajado">Hice la reserva</button>${r.milEstado?'<button class="btn" data-a="milauto">Volver a automático</button>':''}`;
+  if (r.origen === 'manual' && r.anterior) h += `<button class="btn" data-a="deshacer">Deshacer cambio</button>`;
+  h += `<button class="btn" data-a="nota">${r.nota?'Editar nota':'Añadir nota'}</button></div>`;
+  if (r.nota) h += `<p class="note"><b>Nota:</b> ${esc(r.nota)}</p>`;
+  const hist = S.cambios.filter(c => c.fecha === sel);
+  if (hist.length) h += '<p class="note"><b>Cambios:</b><br>' + hist.map(c => `${esc(c.de||'—')} → ${esc(c.a)} · ${esc(c.motivo)}${c.quien?' ('+esc(c.quien)+')':''} · ${esc(new Date(c.ts).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}))}`).join('<br>') + '</p>';
+  h += '</div>';
+  $('#v-dia').innerHTML = h;
+}
+
+function statsAnio(y) {
+  const s = { merma:0, mermas:[], excPrev:0, reclamar:0, trab:0, trabHoy:0, turnos:0, sc:0, jt:0, milTot:0, milLib:0, milPin:0, milPend:0, milTrab:0, ddTot:0, ddPin:0, va:0, lz:0, lza:0, dc:0, dca:0, lt:0, rm:0, f:0, desc:0, jornada:0, cond:0, exceso:0, excesos:[], sinDatos:0, alertas:0 };
+  const hoy = iso(new Date());
+  s.meses = new Set(Object.keys(S.dias).filter(f => f.startsWith(y)).map(f => f.slice(0,7))).size;
+  for (const f of Object.keys(S.dias).filter(f => f.startsWith(y)).sort()) {
+    const o = resolver(f);
+    if (trabajado(o)) { s.trab++; if (f <= hoy) s.trabHoy++; }
+    if (o.tipo === 'TURNO') s.turnos++; if (o.tipo === 'SC') s.sc++; if (o.tipo === 'JT') s.jt++;
+    if (o.mil) { s.milTot++; s[{librado:'milLib',pinchado:'milPin',pendiente:'milPend',trabajado:'milTrab'}[o.milEstado]]++; }
+    if (o.rec.ddOrig) { s.ddTot++; if (o.ddPinchado) s.ddPin++; }
+    if (o.tipo === 'VA') s.va++; if (o.tipo === 'DESC') s.desc++;
+    if (o.tipo === 'LZ') s[o.k.anterior?'lza':'lz']++; if (o.tipo === 'DC') s[o.k.anterior?'dca':'dc']++;
+    if (o.tipo === 'LT') s.lt++; if (o.tipo === 'RM') s.rm++; if (o.tipo === 'F') s.f++;
+    if (o.an) { s.jornada += o.jornadaReal ?? o.an.jornada; s.cond += o.an.conduccionTotal; }
+    if (o.exceso) { s.exceso += o.exceso; s.excesos.push([f, o.exceso]); }
+    if (o.excesoPrevisto) s.excPrev += o.excesoPrevisto;
+    if (o.reclamar) s.reclamar += o.reclamar;
+    if (o.descanso && !o.descanso.noCuenta) { s.merma += o.descanso.merma; s.mermas.push([f, o.descanso.merma]); }
+    if (o.flags.some(x=>x.c==='b')) s.alertas++;
+  }
+  return s;
+}
+function renderRes() {
+  const y = String(mes.y), s = statsAnio(y), dd = avisosDD(y);
+  const deb = Math.max(0, s.trab - 215);
+  let h = `<div class="card"><label class="note">Días trabajados en ${y} (cuentan turnos, SC, JT, reservas 7mil/8mil aunque se libren, DD pinchados, formación, reconocimiento médico, y LZ, DC o LT porque no restan; no vacaciones). Cada día por encima de 215 te lo deben.</label>
+    <div class="big">${s.trab}<span style="font-size:.45em;color:var(--mute)"> / 215</span></div>
+    <div class="prog"><i style="width:${Math.min(100,s.trab/215*100)}%"></i></div>
+    <p class="note">Hay datos cargados de ${s.meses} mes${s.meses===1?'':'es'} de ${y}. Hasta hoy: <b>${s.trabHoy}</b>. ${deb ? `<b class="okc">Te deben ${deb} día${deb>1?'s':''}</b> por pasar de 215.` : `Faltan ${215 - s.trab} para llegar a 215 con lo que hay cargado.`}</p></div>`;
+  h += `<div class="stats">
+    <div class="card"><label class="note">Reservas 7mil/8mil</label><div class="big">${s.milTot}</div><p class="note">librados <b>${s.milLib}</b> · pinchados <b>${s.milPin}</b> · reserva hecha <b>${s.milTrab}</b> · pendientes <b>${s.milPend}</b></p></div>
+    <div class="card"><label class="note">DD pinchados</label><div class="big">${s.ddPin}<span style="font-size:.45em;color:var(--mute)"> / 4</span></div><p class="note">de ${s.ddTot} descansos detraíbles</p></div>
+    <div class="card"><label class="note">Licencias LZ gastadas</label><div class="big">${s.lz}<span style="font-size:.45em;color:var(--mute)"> / 6</span></div><p class="note">quedan <b>${Math.max(0,6-s.lz)}</b>${s.lza?` · LZA del año pasado: <b>${s.lza}</b>`:''}</p></div>
+    <div class="card"><label class="note">Descanso compensatorio</label><div class="big">${s.dc+s.dca}</div><p class="note">DC <b>${s.dc}</b> · DCA (del año pasado) <b>${s.dca}</b></p></div>
+    <div class="card"><label class="note">Vacaciones</label><div class="big">${s.va}</div></div>
+    <div class="card"><label class="note">Descansos</label><div class="big">${s.desc}</div></div>
+  </div>`;
+  h += `<div class="card"><table><tbody>
+    <tr><td>Turnos con tarea</td><td class="n">${s.turnos}</td></tr>
+    <tr><td>Reservas SC con clave</td><td class="n">${s.sc}</td></tr>
+    <tr><td>Jornadas de transición</td><td class="n">${s.jt}</td></tr>
+    <tr><td>Formación (F)</td><td class="n">${s.f}</td></tr>
+    <tr><td>Reconocimiento médico (RM)</td><td class="n">${s.rm}</td></tr>
+    <tr><td>Licencia de traslado (LT)</td><td class="n">${s.lt}</td></tr>
+    <tr><td>Horas de jornada</td><td class="n">${E.dur(s.jornada)}</td></tr>
+    <tr><td>Minutos Tren</td><td class="n">${E.dur(s.cond)} <span class="note">(${s.cond} min)</span></td></tr>
+    <tr><td>Exceso de jornada total (sobre 7:13)</td><td class="n">${E.dur(s.exceso)}</td></tr>
+    <tr><td>· ya previsto en el gráfico</td><td class="n">${E.dur(s.excPrev)}</td></tr>
+    <tr><td>· por retrasos, para reclamar</td><td class="n ${s.reclamar?'bad':''}">${E.dur(s.reclamar)}</td></tr>
+    <tr><td>Merma por descanso de menos de 14 h</td><td class="n ${s.merma?'warn':''}">${E.dur(s.merma)}</td></tr>
+    <tr><td>Días con aviso (conducción o jornada)</td><td class="n">${s.alertas}</td></tr>
+  </tbody></table>
+  ${s.excesos.length ? '<p class="note">Excesos: ' + s.excesos.map(([f,m]) => `${fechaCorta(f)} (${E.dur(m)})`).join(', ') + '</p>' : ''}
+  ${s.mermas.length ? '<p class="note">Mermas: ' + s.mermas.map(([f,m]) => `${fechaCorta(f)} (${E.dur(m)})`).join(', ') + '</p>' : ''}
+  ${dd.avisos.map(a => `<p class="warn">${esc(a)}</p>`).join('')}</div>`;
+  $('#v-res').innerHTML = h;
+}
+
+function renderDat() {
+  const gs = graficos();
+  let h = `<div class="card"><h3>Tu perfil</h3>
+    <label class="f" for="pnom">Nombre tal como sale en los asignas</label><input id="pnom" type="text" value="${esc(S.perfil.nombre)}" placeholder="APELLIDOS, NOMBRE" autocomplete="off">
+    <label class="f" for="pmat">Matrícula</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">${SOLO ? `
+    <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
+    <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
+  h += `<div class="card"><h3>Importar</h3>
+    <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico.</p>
+    <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
+    ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
+    <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
+    <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
+  h += `<div class="card" id="exp"></div>`;
+  h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
+    gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
+    `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
+  h += `<div class="card"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}</p><div class="acts"><button class="btn" data-a="copiar">Copiar datos</button><button class="btn" data-a="pegar">Pegar datos</button><button class="btn" data-a="borrar">Borrar mis días</button></div></div>`;
+  $('#v-dat').innerHTML = h;
+  renderExport();
+}
+
+/* ---------- hoja (diálogo) ---------- */
+function hoja(html, onOk) {
+  $('#sh-in').innerHTML = html + `<div class="acts"><button class="btn p" id="sh-ok">Guardar</button><button class="btn" id="sh-no">Cancelar</button></div>`;
+  $('#sheet').classList.add('on');
+  const cerrar = () => $('#sheet').classList.remove('on');
+  $('#sh-no').onclick = cerrar;
+  $('#sh-ok').onclick = () => { if (onOk() !== false) { cerrar(); Store.guardar(); render(); } };
+  const f = $('#sh-in input, #sh-in select'); if (f) setTimeout(() => f.focus(), 50);
+}
+function setCodigo(fecha, codigo, motivo, quien, extra = {}) {
+  const r = S.dias[fecha] = { ...(S.dias[fecha] || {}) };
+  const antes = r.codigo || '';
+  r.anterior = { codigo: r.codigo, override: r.override, difiere: r.difiere, origen: r.origen, etiqueta: r.etiqueta };
+  r.codigo = codigo; r.origen = 'manual'; r.override = null; r.difiere = false; r.etiqueta = extra.etiqueta || '';
+  Object.assign(r, extra.campos || {});
+  S.cambios.push({ fecha, de: antes, a: codigo, motivo, quien: quien || '', ts: Date.now() });
+}
+function dlgCambiar() {
+  const o = resolver(sel), letra = LETRA[parseISO(sel).getDay()], g = graficoPara(sel);
+  const suger = Object.values(g.tareas).filter(t => t.dias.includes(letra)).map(t => t.clave).sort();
+  const motivoDef = o.tipo === 'MIL' ? 'Pinchado en reserva' : o.tipo === 'DD' ? 'Pinchado en DD' : 'Programación';
+  hoja(`<h3>Cambiar ${esc(fechaLarga(sel).toLowerCase())}</h3>
+    <label class="f" for="cc">Clave o código (4 cifras, 7xxx/8xxx, DD, VA, JT, LZ, DC, F, RM, LT, Descanso)</label>
+    <input id="cc" type="text" value="${esc(o.codigo)}" autocomplete="off" autocapitalize="characters">
+    <div class="picks" id="pk">${['Descanso','DD','VA','JT','LZ','LZA','DC','DCA','F','RM','LT'].map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
+    <p class="note">Tareas de ${letra} en el gráfico:</p><div class="picks" id="pk2">${suger.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
+    <label class="f" for="cm">Motivo</label><select id="cm">${['Programación','Cambio con compañero','Pinchado en reserva','Pinchado en DD','Corrección','Otro'].map(m=>`<option ${m===motivoDef?'selected':''}>${m}</option>`).join('')}</select>
+    <label class="f" for="cq">Compañero (si es un cambio)</label><input id="cq" type="text" autocomplete="off">
+    <p class="note" id="cinfo"></p>`, () => {
+      let c = $('#cc').value.trim().toUpperCase();
+      if (c === 'DESCANSO' || c === 'DESC') c = 'LIBR';
+      if (!/^(\d{4}|LIBR|DD|VA|V|JT|LZA?|DCA?|F|RM|LT)$/.test(c)) { $('#cinfo').innerHTML = '<span class="bad">Código no reconocido.</span>'; return false; }
+      if (/^[0-6]\d{3}$|^9\d{3}$/.test(c) && !graficoPara(sel).tareas[c]) { if (!confirmInline()) return false; }
+      setCodigo(sel, c, $('#cm').value, $('#cq').value.trim());
+    });
+  const info = () => { const c = $('#cc').value.trim().toUpperCase(), t = g.tareas[c]; $('#cinfo').textContent = t ? `${c}: ${t.pres}–${t.fin}, tarea de ${t.dias}` + (t.dias.includes(letra) ? '' : ` (ojo: hoy es ${letra})`) : /^[78]\d{3}$/.test(c) ? `Reserva desde las ${c.slice(1,3)}:00, ${c.slice(3)} h` : ''; };
+  $('#cc').oninput = info; info();
+  $('#sh-in').querySelectorAll('.picks button').forEach(b => b.onclick = () => { $('#cc').value = b.dataset.c; info(); });
+}
+let avisoClave = false;
+function confirmInline() { if (avisoClave) { avisoClave = false; return true; } $('#cinfo').innerHTML = '<span class="warn">Esa clave no está en el gráfico. Pulsa Guardar otra vez para ponerla igualmente.</span>'; avisoClave = true; return false; }
+
+function dlgFinReal() {
+  const o = resolver(sel);
+  hoja(`<h3>Hora real de salida</h3><p class="note">Prevista ${esc(o.tarea.fin)}. La jornada máxima es 7:13; lo que pase se marca como exceso para reclamar.</p>
+    <label class="f" for="fr">Hora real de finalización</label><input id="fr" type="time" value="${esc(o.rec.finReal||o.tarea.fin)}">
+    <label class="f" for="fm">Motivo del retraso</label><input id="fm" type="text" value="${esc(o.rec.motivoRetraso||'')}" autocomplete="off">
+    <div class="acts"><button class="btn s" id="frq">Quitar hora real</button></div>`, () => {
+      const r = S.dias[sel] = { ...(S.dias[sel] || {}) };
+      const v = $('#fr').value; r.finReal = v && v !== o.tarea.fin ? v : null; r.motivoRetraso = $('#fm').value.trim();
+    });
+  $('#frq').onclick = () => { $('#fr').value = ''; };
+}
+function dlgNota() {
+  const r = S.dias[sel] || {};
+  hoja(`<h3>Nota del día</h3><label class="f" for="nt">Nota</label><textarea id="nt">${esc(r.nota||'')}</textarea>`, () => { S.dias[sel] = { ...(S.dias[sel]||{}), nota: $('#nt').value.trim() }; });
+}
+
+/* ---------- PDF ---------- */
+let pdfLib = null;
+function cargarPdfJs() {
+  if (pdfLib) return pdfLib;
+  pdfLib = new Promise((ok, ko) => {
+    const a = document.createElement('script'); a.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    a.onload = () => { const b = document.createElement('script'); b.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; b.onload = () => ok(window.pdfjsLib); b.onerror = ko; document.head.appendChild(b); };
+    a.onerror = ko; document.head.appendChild(a);
+  });
+  return pdfLib;
+}
+async function abrirPdf(file) {
+  const lib = await cargarPdfJs();
+  return lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+}
+async function textoPdf(doc, prog) {
+  const P = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const tc = await (await doc.getPage(i)).getTextContent();
+    P.push({ items: tc.items.map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width })) });
+    prog && prog(i / doc.numPages);
+  }
+  return P;
+}
+let logTxt = '';
+const log = t => { logTxt += t + '\n'; const l = $('#log'); if (!l) return; l.hidden = false; l.textContent = logTxt; l.scrollTop = 1e9; };
+const prog = p => { const e = $('#pr'); if (!e) return; e.hidden = false; e.firstElementChild.style.width = (p*100).toFixed(0) + '%'; };
+
+async function importarMensual(file) {
+  log('Leyendo ' + file.name + '…');
+  const m = E.parseMensual(await textoPdf(await abrirPdf(file), prog));
+  const fechas = Object.keys(m.dias).sort();
+  if (!fechas.length) { log('No he encontrado días en este PDF. ¿Es un mensual (Notifica)?'); return; }
+  if (m.nombre && !S.perfil.nombre) S.perfil.nombre = m.nombre;
+  let n = 0, sal = 0, dif = 0;
+  for (const f of fechas) {
+    const d = m.dias[f], prev = S.dias[f] || {};
+    if (prev.origen === 'manual' || prev.origen === 'asigna') { sal++; continue; }
+    let codigo = d.codigo, etiqueta = d.etiqueta;
+    const rec = { ...prev, codigo, etiqueta, origen: 'mensual', override: null, difiere: false, origenDetalle: 'el mensual' };
+    if (codigo === 'LIBR' && /detra/i.test(etiqueta)) { rec.codigo = 'DD'; rec.ddOrig = true; }
+    if (/^[78]\d{3}$/.test(codigo)) rec.milOrig = codigo;
+    const t = graficoPara(f).tareas[codigo];
+    if (t && d.segs && E.difiere(t, d.segs)) {
+      const ov = E.tareaDesdeMensual(d.segs);
+      if (ov) {
+        rec.override = ov; rec.difiere = true; dif++;
+        const tg = t.segs.map(x=>x.tren).filter(x=>/\d/.test(x)), tm = ov.segs.map(x=>x.tren).filter(x=>/\d/.test(x));
+        const qu = tg.filter(x=>!tm.includes(x)), pon = tm.filter(x=>!tg.includes(x));
+        log(`${f} · ${codigo}: no coincide con el gráfico${t.pres!==ov.pres?` (presentación ${ov.pres} en vez de ${t.pres})`:''}${qu.length?`; en vez de ${qu.join(', ')} haces ${pon.join(', ')}`:''}. Uso el mensual.`);
+      }
+      else log(`${f} · ${codigo}: el mensual parece distinto del gráfico, pero no he podido leer el detalle. Revísalo.`);
+    }
+    S.dias[f] = rec; n++;
+  }
+  log(`Listo: ${n} días cargados del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length-1])}. ${dif} distintos del gráfico. ${sal ? sal + ' días no se tocaron porque ya tenían un cambio tuyo o del asigna.' : ''}`);
+  const d0 = parseISO(fechas[0]); mes = { y: d0.getFullYear(), m: d0.getMonth() };
+  Store.guardar(); renderDat();
+}
+
+async function importarGrafico(file) {
+  log('Leyendo gráfico ' + file.name + '…');
+  const g = E.parseGrafico(await textoPdf(await abrirPdf(file), prog));
+  const n = Object.keys(g.tareas).length;
+  if (!n || !g.vigor) { log('No he reconocido el gráfico (sin tareas o sin fecha de entrada en vigor).'); return; }
+  g.avisos.forEach(a => log('Aviso: ' + a));
+  S.graficos = S.graficos.filter(x => x.vigor !== g.vigor);
+  S.graficos.push({ vigor: g.vigor, titulo: g.titulo, tareas: g.tareas, compartido: Store.puedeCompartir });
+  log(`Gráfico en vigor desde ${g.vigor.split('-').reverse().join('/')}: ${n} tareas.${Store.puedeCompartir ? ' Lo verán todos los que usen la app.' : ' Solo lo ves tú.'}`);
+  Store.guardar(['graficos']); renderDat();
+}
+
+async function importarAsigna(file) {
+  if (!S.perfil.nombre && !S.perfil.matricula) { log('Pon primero tu nombre o matrícula en el perfil para encontrar tu fila.'); return; }
+  const sample = await claude.use('sample').catch(() => null);
+  if (!sample) { log('La lectura de asignas escaneados necesita a Claude y no está disponible aquí. Puedes poner la clave del día a mano con "Cambiar turno".'); return; }
+  const doc = await abrirPdf(file);
+  log(`Asigna de ${doc.numPages} páginas. Preparando imágenes…`);
+  const imgs = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const p = await doc.getPage(i), vp = p.getViewport({ scale: 2 });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    imgs.push(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)));
+    prog(i / doc.numPages * 0.3);
+  }
+  let lim = 3;
+  try { const L = await sample.limits(); if (L && L.images === false) { log('Aquí no se pueden enviar imágenes a Claude. Pon la clave a mano con "Cambiar turno".'); return; } if (L && typeof L.maxImages === 'number') lim = Math.max(1, Math.min(4, L.maxImages)); } catch {}
+  const encontrados = {}, fechasVistas = new Set();
+  for (let i = 0; i < imgs.length; i += lim) {
+    const lote = imgs.slice(i, i + lim);
+    log(`Leyendo páginas ${i+1}–${i+lote.length}…`);
+    const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y su matrícula. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
+Busca SOLO la fila de: nombre "${S.perfil.nombre}"${S.perfil.matricula ? `, matrícula ${S.perfil.matricula}` : ''}.
+Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío. No inventes datos; si un número no se lee, pon "?".`;
+    try {
+      const res = await sample.json(prompt, { images: lote, modelTier: 'complex' });
+      (res.fechas || []).forEach(f => fechasVistas.add(f));
+      for (const fl of (res.filas || [])) if (fl && fl.fecha && fl.clave) encontrados[fl.fecha] = fl;
+    } catch (e) {
+      log('No he podido leer estas páginas (' + (e && (e.code || e.message) || 'error') + ').');
+      if (e && e.code === 'not_granted') return;
+      if (e && e.code === 'rate_limited') { log('Demasiadas peticiones; prueba más tarde.'); break; }
+    }
+    prog(0.3 + (i + lote.length) / imgs.length * 0.7);
+  }
+  aplicarAsigna(encontrados, fechasVistas, 'el asigna');
+}
+
+function aplicarAsigna(encontrados, fechasVistas, det) {
+  let n = 0;
+  for (const f of Object.keys(encontrados).sort()) {
+    const fl = encontrados[f], prev = S.dias[f] || {};
+    if (prev.origen === 'manual') { log(`${f}: lo cambiaste tú a mano (${prev.codigo}); no lo toco. El asigna dice ${fl.clave}.`); continue; }
+    const rec = { ...prev, codigo: String(fl.clave), origen: 'asigna', origenDetalle: det, override: null, difiere: false };
+    if (prev.milOrig && !/^[78]\d{3}$/.test(rec.codigo)) S.cambios.push({ fecha: f, de: prev.milOrig, a: rec.codigo, motivo: 'Pinchado en reserva (asigna)', ts: Date.now() });
+    const t = graficoPara(f).tareas[rec.codigo];
+    if (t && Array.isArray(fl.trayectos) && fl.trayectos.length && !fl.trayectos.some(x => /\?/.test(JSON.stringify(x)))) {
+      const ov = { pres: fl.presentacion, fin: fl.finalizacion, segs: fl.trayectos.map(x => ({ tipo: x.tipo, tren: String(x.tren||'').replace(/^V/,''), orig: x.orig, dest: x.dest, dep: x.salida, arr: x.llegada, nota: '', encender: false })), origen: 'asigna' };
+      const a = E.horasDe(t).join(), b = E.horasDe(ov).join();
+      if (a !== b) { rec.override = ov; rec.difiere = true; log(`${f} · ${rec.codigo}: el asigna no coincide con el gráfico; uso el asigna.`); }
+    }
+    S.dias[f] = rec; n++;
+    log(`${f}: ${rec.codigo}`);
+  }
+  // reservas 7mil sin fila en el asigna: libradas
+  for (const f of fechasVistas) {
+    const r = S.dias[f];
+    if (r && r.milOrig && !encontrados[f] && r.origen !== 'manual' && /^[78]\d{3}$/.test(r.codigo)) { r.milEstado = 'librado'; log(`${f}: no apareces en el asigna, el ${r.milOrig} queda librado.`); }
+  }
+  log(`Listo: ${n} días actualizados desde ${det}.`);
+  Store.guardar(); if (vista === 'dat') renderDat(); else render();
+  return n;
+}
+/* ---------- semanal compartido: cifrado con contraseña de grupo ---------- */
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function claveGrupo(pass, sal) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sal, iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function cifrarGrupo(obj, pass) {
+  const sal = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const k = await claveGrupo(pass, sal);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)));
+  return { v: 1, sal: b64(sal), iv: b64(iv), data: b64(data) };
+}
+async function descifrarGrupo(env, pass) {
+  const k = await claveGrupo(pass, unb64(env.sal));
+  const txt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, k, unb64(env.data));
+  return JSON.parse(new TextDecoder().decode(txt));
+}
+const normNom = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+const normMat = t => String(t || '').replace(/\D/g, '').replace(/^0+/, '');
+function esMiFila(fl) {
+  const m = normMat(S.perfil.matricula);
+  if (m && normMat(fl.matricula) === m) return true;
+  const n = normNom(S.perfil.nombre);
+  return !m && !!n && normNom(fl.nombre) === n;
+}
+async function recibirSemanal(silencioso) {
+  const say = t => { if (!silencioso || vista === 'dat') log(t); };
+  if (!S.perfil.grupo) return say('Pon la contraseña de grupo en tu perfil.');
+  if (!S.perfil.matricula && !S.perfil.nombre) return say('Pon tu matrícula en el perfil para encontrar tu fila.');
+  let env;
+  try { const r = await fetch('semanal.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); env = await r.json(); }
+  catch (e) { return say('Todavía no hay ningún semanal publicado, o no hay conexión.'); }
+  let pack;
+  try { pack = await descifrarGrupo(env, S.perfil.grupo); }
+  catch { return say('La contraseña de grupo no es correcta.'); }
+  const semanas = (pack.semanas || []).filter(w => w && w.id);
+  const vistos = new Set(S.semanalesVistos || []);
+  const nuevas = silencioso ? semanas.filter(w => !vistos.has(w.id + '@' + (w.emitido || ''))) : semanas;
+  if (!nuevas.length) return say('No hay semanales nuevos.');
+  let total = 0;
+  for (const w of nuevas.sort((a, b) => (a.emitido || '') < (b.emitido || '') ? -1 : 1)) {
+    const enc = {}, fechas = new Set(w.fechas || []);
+    for (const fl of (w.filas || [])) if (fl && fl.fecha && fl.clave && esMiFila(fl)) enc[fl.fecha] = fl;
+    log(`Semanal ${w.titulo || w.id}: ${Object.keys(enc).length} días tuyos.`);
+    total += aplicarAsigna(enc, fechas, 'el semanal');
+    vistos.add(w.id + '@' + (w.emitido || ''));
+  }
+  S.semanalesVistos = [...vistos].slice(-60);
+  Store.guardar();
+  if (silencioso && total && vista !== 'dat') render();
+}
+
+
+/* ---------- eventos ---------- */
+let ultTap = 0;
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.v && t.parentElement.classList.contains('tabs')) { vista = t.dataset.v; render(); return; }
+  if (t.classList.contains('d') && t.dataset.f) {
+    const f = t.dataset.f, now = Date.now();
+    if (f === sel && now - ultTap < 400) { vista = 'dia'; render(); window.scrollTo(0,0); ultTap = 0; return; }
+    ultTap = now; sel = f; renderCal(); renderPrevia(); const pv = $('#previa .previa'); if (pv) { const r = pv.getBoundingClientRect(); if (r.top > innerHeight - 140) pv.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'end' }); } return;
+  }
+  if (t.dataset.a === 'verdia') { vista = 'dia'; render(); window.scrollTo(0,0); return; }
+  const a = t.dataset.a;
+  if (a === 'cambiar') dlgCambiar();
+  if (a === 'finreal') dlgFinReal();
+  if (a === 'nota') dlgNota();
+  if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
+  if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
+  if (a === 'deshacer') { const r = S.dias[sel]; S.dias[sel] = { ...r, ...r.anterior, anterior: null }; S.cambios.push({ fecha: sel, de: r.codigo, a: r.anterior.codigo || '', motivo: 'Deshecho', ts: Date.now() }); Store.guardar(); render(); }
+  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), ...(SOLO ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
+  if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
+  if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
+  if (a === 'copiar') { try { await navigator.clipboard.writeText(JSON.stringify({ perfil: S.perfil, dias: S.dias, cambios: S.cambios })); t.textContent = 'Copiado'; } catch { t.textContent = 'No se pudo copiar'; } }
+  if (a === 'pegar') hoja('<h3>Pegar datos</h3><label class="f" for="pg">Pega aquí una copia de tus datos</label><textarea id="pg"></textarea><p class="note" id="pgi"></p>', () => { try { const d = JSON.parse($('#pg').value); if (!d.dias) throw 0; S.perfil = d.perfil || S.perfil; S.dias = d.dias; S.cambios = d.cambios || []; } catch { $('#pgi').innerHTML = '<span class="bad">No es una copia válida.</span>'; return false; } });
+  if (a === 'borrar') hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan.</p>', () => { S.dias = {}; S.cambios = []; });
+});
+$('#prev').onclick = () => nav(-1); $('#next').onclick = () => nav(1);
+function nav(d) {
+  if (vista === 'dia') { sel = addDays(sel, d); const x = parseISO(sel); mes = { y: x.getFullYear(), m: x.getMonth() }; }
+  else if (vista === 'res') mes = { y: mes.y + d, m: mes.m };
+  else { const x = new Date(mes.y, mes.m + d, 1); mes = { y: x.getFullYear(), m: x.getMonth() }; }
+  render();
+}
+$('#hoy').onclick = () => { const d = new Date(); mes = { y: d.getFullYear(), m: d.getMonth() }; sel = iso(d); render(); };
+document.addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const fn = { 'f-men': importarMensual, 'f-asg': importarAsigna, 'f-gra': importarGrafico }[e.target.id];
+  if (fn) { logTxt = ''; $('#log') && ($('#log').textContent = ''); fn(f).catch(err => log('Error: ' + (err && err.message || err))).finally(() => { e.target.value = ''; }); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sheet').classList.remove('on'); if (vista !== 'dat' && !$('#sheet').classList.contains('on') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (e.key === 'ArrowLeft') nav(-1); if (e.key === 'ArrowRight') nav(1); } });
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('#sheet').classList.remove('on'); });
+/* ---------- exportar a calendario ---------- */
+const EXP = { cals: null, cal: null, plan: null, msg: '' };
+const NOMBRE_DIA = { DESC:'Descanso', DD:'DD', VA:'Vacaciones', JT:'JT', F:'Formación', RM:'RM', LT:'LT' };
+function tituloEvento(o) {
+  const c = o.codigo || '';
+  if (/^3\d{3}$/.test(c)) return c.slice(1);           // como en tu calendario: 195, 196…
+  if (o.tarea) return c;
+  if (o.tipo === 'LZ' || o.tipo === 'DC') return c;     // LZ, LZA, DC, DCA
+  return NOMBRE_DIA[o.tipo] || c;
+}
+function notaEvento(o) {
+  if (!o.tarea) return '';
+  const st = s => E.ST_NAME[s] || s, partes = [];
+  for (const s of o.tarea.segs || []) {
+    if (s.tipo === 'T' && s.orig === 'GB') partes.push(`${st(s.dest)} ${s.dep}`);
+    else if (s.tipo === 'V') partes.push(`viajero a ${st(s.dest)} ${s.dep}`);
+  }
+  if (!partes.length) for (const s of o.tarea.segs || []) if (s.tipo === 'T') { partes.push(`${st(s.orig)} ${s.dep}`); break; }
+  const lin = [];
+  if (partes.length) lin.push(partes.join(', '));
+  if (o.an && o.an.refrigerio) lin.push(`Refrigerio ${E.fmt(o.an.refrigerio.desde)}–${E.fmt(o.an.refrigerio.hasta)} en ${st(o.an.refrigerio.est)}`);
+  if (o.mil && o.milEstado === 'librado') lin.push('Reserva librada');
+  if (o.mil && o.milEstado === 'pendiente') lin.push('Reserva: aún puede salir turno');
+  return lin.join('\n');
+}
+function eventoDe(f) {
+  const o = resolver(f);
+  if (o.tipo === 'VACIO' || !o.codigo) return null;
+  const ev = { fecha: f, summary: tituloEvento(o), description: notaEvento(o) };
+  if (o.tarea) {
+    const ini = o.tarea.pres, fin = o.rec.finReal || o.tarea.fin;
+    const fFin = E.toMin(fin) < E.toMin(ini) ? addDays(f, 1) : f;
+    ev.period = { type:'DATE_TIME', start:{ dateTime:`${f}T${ini}:00`, timeZone:'Europe/Madrid' }, end:{ dateTime:`${fFin}T${fin}:00`, timeZone:'Europe/Madrid' } };
+  } else ev.period = { type:'DATE', start:{ date:f }, end:{ date:addDays(f, 1) } };
+  return ev;
+}
+function mesesRango(desde, hasta) {
+  const out = []; let [y, m] = desde.split('-').map(Number); const [y2, m2] = hasta.split('-').map(Number);
+  while (y < y2 || (y === y2 && m <= m2)) { out.push(`${y}-${pad(m)}`); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
+function eventosRango(desde, hasta) {
+  const ev = [];
+  for (const ym of mesesRango(desde, hasta)) {
+    const [y, m] = ym.split('-').map(Number), n = new Date(y, m, 0).getDate();
+    for (let d = 1; d <= n; d++) { const e = eventoDe(`${ym}-${pad(d)}`); if (e) ev.push(e); }
+  }
+  return ev;
+}
+/* .ics */
+function icsTxt(evs) {
+  const esc2 = s => String(s).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+  const loc = (fecha, hora) => fecha.replace(/-/g,'') + 'T' + hora.replace(':','') + '00';
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mis turnos Gijon//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Turnos','X-WR-TIMEZONE:Europe/Madrid',
+    'BEGIN:VTIMEZONE','TZID:Europe/Madrid','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+  for (const e of evs) {
+    L.push('BEGIN:VEVENT', `UID:${e.fecha}@mis-turnos-gijon`, `DTSTAMP:${stamp}`, `SUMMARY:${esc2(e.summary)}`);
+    if (e.period.type === 'DATE') L.push(`DTSTART;VALUE=DATE:${e.fecha.replace(/-/g,'')}`, `DTEND;VALUE=DATE:${e.period.end.date.replace(/-/g,'')}`, 'TRANSP:TRANSPARENT');
+    else { const s = e.period.start.dateTime, en = e.period.end.dateTime; L.push(`DTSTART;TZID=Europe/Madrid:${loc(s.slice(0,10), s.slice(11,16))}`, `DTEND;TZID=Europe/Madrid:${loc(en.slice(0,10), en.slice(11,16))}`); }
+    if (e.description) L.push(`DESCRIPTION:${esc2(e.description)}`);
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.join('\r\n') + '\r\n';
+}
+async function exportarIcs() {
+  const { desde, hasta } = rangoExp(); const evs = eventosRango(desde, hasta);
+  if (!evs.length) return expMsg('No hay días cargados en esos meses.');
+  const dl = await claude.use('downloads').catch(() => null);
+  const name = `turnos_${desde}${hasta !== desde ? '_' + hasta : ''}.ics`;
+  if (!dl) {
+    if (!SOLO) return expMsg('Este visor no permite descargar archivos.');
+    const u = URL.createObjectURL(new Blob([icsTxt(evs)], { type: 'text/calendar' }));
+    const l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    return expMsg(`Archivo ${name} con ${evs.length} días. Ábrelo y el iPhone te ofrecerá añadirlos al calendario.`);
+  }
+  try { await dl.save({ filename: name, data: new Blob([icsTxt(evs)], { type: 'text/calendar' }) }); expMsg(`Archivo ${name} listo con ${evs.length} días. Ábrelo y el iPhone te ofrecerá añadirlos al calendario.`); }
+  catch (e) { expMsg('No se descargó el archivo' + (e && e.code ? ` (${e.code})` : '') + '.'); }
+}
+/* Notion Calendar (tu calendario de Google "Turnos Alvaro") */
+const NS = 'Notion';
+const payloadDe = r => { let p = r && r.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch {} } return p || {}; };
+const errTxt = e => {
+  const c = e && e.code;
+  if (c === 'server_not_connected') return 'No tienes Notion conectado. Añádelo en claude.ai, Ajustes, Conectores.';
+  if (c === 'needs_reauth') return 'Tu conexión con Notion ha caducado. Vuelve a conectarla en claude.ai, Ajustes, Conectores.';
+  if (c === 'not_in_manifest' || c === 'approval_required') return 'Hace falta que permitas a la app usar Notion (claude.ai te lo pregunta al pulsar el botón).';
+  if (c === 'not_granted' || c === 'capability_disabled') return 'Desde aquí no se puede usar Notion. Abre la app dentro de claude.ai.';
+  if (c === 'tool_error') return 'Notion respondió con un error: ' + (e.message || '').slice(0, 160);
+  return 'No se pudo hablar con Notion' + (c ? ` (${c})` : '') + '. Prueba otra vez en un momento.';
+};
+async function cargarCalendarios() {
+  const mcp = await claude.use('mcp'); if (!mcp) return expMsg('Desde aquí no se puede usar Notion. Abre la app dentro de claude.ai.');
+  expMsg('Buscando tus calendarios…');
+  try {
+    const p = payloadDe(await mcp.callTool(NS, 'notion-calendar-list-calendars', {}));
+    const cals = [];
+    for (const a of p.accounts || []) for (const c of a.calendars || []) if (!c.isReadOnly) cals.push({ accountId: c.accountId || a.accountId, calendarId: c.calendarId, name: c.name, prov: a.providerName || '' });
+    EXP.cals = cals;
+    const pref = S.perfil.calExport;
+    EXP.cal = cals.find(c => pref && c.calendarId === pref) || cals.find(c => /turnos\s*alvaro/i.test(c.name)) || cals.find(c => /turnos/i.test(c.name) && c.prov === 'google') || cals.find(c => /turnos/i.test(c.name)) || null;
+    expMsg(cals.length ? '' : 'No he encontrado calendarios donde se pueda escribir.');
+  } catch (e) { expMsg(errTxt(e)); }
+}
+const mismoPeriodo = (a, b) => {
+  if (!a || !b || a.type !== b.type) return false;
+  if (a.type === 'DATE') return a.start.date === b.start.date && a.end.date === b.end.date;
+  const t = x => Date.parse(x.dateTime.length <= 19 ? x.dateTime + '+01:00' : x.dateTime);
+  // comparamos la hora local (Madrid) escrita, sin depender del offset
+  const loc = x => x.dateTime.slice(0, 16);
+  return (loc(a.start) === loc(b.start) && loc(a.end) === loc(b.end)) || (t(a.start) === t(b.start) && t(a.end) === t(b.end));
+};
+async function planNotion() {
+  if (!EXP.cal) return expMsg('Elige primero el calendario.');
+  const mcp = await claude.use('mcp'); if (!mcp) return expMsg('Desde aquí no se puede usar Notion.');
+  const { desde, hasta } = rangoExp(), evs = eventosRango(desde, hasta);
+  if (!evs.length) return expMsg('No hay días cargados en esos meses.');
+  const exist = {};
+  try {
+    for (const ym of mesesRango(desde, hasta)) {
+      expMsg(`Leyendo lo que ya tienes en ${MESES[+ym.slice(5)-1]}…`);
+      const [y, m] = ym.split('-').map(Number), fin = new Date(y, m, 1);
+      const p = payloadDe(await mcp.callTool(NS, 'notion-calendar-list-events', { timeMin: `${ym}-01T00:00:00+01:00`, timeMax: `${fin.getFullYear()}-${pad(fin.getMonth()+1)}-01T00:00:00+01:00`, timeZone: 'Europe/Madrid' }, { cache: false }));
+      for (const a of p.accounts || []) for (const c of a.calendars || []) {
+        if (c.calendarId !== EXP.cal.calendarId) continue;
+        for (const ev of c.events || []) {
+          const d = ev.period && (ev.period.type === 'DATE' ? ev.period.start.date : String(ev.period.start.dateTime || '').slice(0, 10));
+          if (d && !exist[d]) exist[d] = ev;
+        }
+      }
+    }
+  } catch (e) { return expMsg(errTxt(e)); }
+  const crear = [], cambiar = []; let iguales = 0;
+  for (const e of evs) {
+    const x = exist[e.fecha];
+    if (!x) crear.push(e);
+    else if (x.summary === e.summary && mismoPeriodo(x.period, e.period)) iguales++; // tus notas de la descripción no se tocan
+    else cambiar.push({ e, x });
+  }
+  EXP.plan = { crear, cambiar, iguales, desde, hasta };
+  expMsg('');
+}
+async function enviarNotion() {
+  const P = EXP.plan; if (!P) return;
+  const mcp = await claude.use('mcp'); if (!mcp) return;
+  const cal = { accountId: EXP.cal.accountId, calendarId: EXP.cal.calendarId };
+  let hechos = 0;
+  try {
+    for (let i = 0; i < P.crear.length; i += 50) {
+      const lote = P.crear.slice(i, i + 50).map(e => ({ summary: e.summary, period: e.period, calendar: cal, disableConferencing: true, ...(e.description ? { description: e.description } : {}) }));
+      expMsg(`Creando eventos… ${hechos}/${P.crear.length + P.cambiar.length}`);
+      await mcp.callTool(NS, 'notion-calendar-create-events', { timeZone: 'Europe/Madrid', events: lote }, { cache: false });
+      hechos += lote.length;
+    }
+    for (let i = 0; i < P.cambiar.length; i += 50) {
+      const lote = P.cambiar.slice(i, i + 50).map(({ e, x }) => ({ updateType: 'UPDATE', event: { calendar: cal, eventId: x.eventId, eventSummary: x.summary }, update: { summary: e.summary, period: e.period, ...(x.description ? {} : e.description ? { description: e.description } : {}) } }));
+      expMsg(`Actualizando eventos… ${hechos}/${P.crear.length + P.cambiar.length}`);
+      await mcp.callTool(NS, 'notion-calendar-update-events', { timeZone: 'Europe/Madrid', updates: lote }, { cache: false });
+      hechos += lote.length;
+    }
+    S.perfil.calExport = EXP.cal.calendarId; Store.guardar();
+    EXP.plan = null;
+    expMsg(`Listo: ${P.crear.length} creados, ${P.cambiar.length} actualizados y ${P.iguales} que ya estaban bien en "${EXP.cal.name}".`);
+  } catch (e) {
+    EXP.plan = null;
+    expMsg(errTxt(e) + (hechos ? ` Se llegaron a enviar ${hechos}. Vuelve a pulsar Revisar para ver qué falta (no se duplica).` : ' Vuelve a pulsar Revisar para comprobar qué llegó a guardarse.'));
+  }
+}
+function rangoExp() {
+  const d = ($('#exd') && $('#exd').value) || `${mes.y}-${pad(mes.m+1)}`, h = ($('#exh') && $('#exh').value) || d;
+  return h < d ? { desde: h, hasta: d } : { desde: d, hasta: h };
+}
+function expMsg(t) { EXP.msg = t; if (vista === 'dat') renderExport(); }
+function renderExport() {
+  const box = $('#exp'); if (!box) return;
+  const prev = { d: $('#exd') && $('#exd').value, h: $('#exh') && $('#exh').value };
+  const anios = [...new Set(Object.keys(S.dias).map(f => +f.slice(0, 4)))].concat([mes.y]);
+  const y0 = Math.min(...anios), y1 = Math.max(...anios) + 1, opts = [];
+  for (let y = y0; y <= y1; y++) for (let m = 1; m <= 12; m++) opts.push(`${y}-${pad(m)}`);
+  const cur = `${mes.y}-${pad(mes.m+1)}`, d = prev.d || cur, h = prev.h || cur;
+  const sel = (id, v) => `<select id="${id}">${opts.map(o => `<option value="${o}" ${o===v?'selected':''}>${MESES[+o.slice(5)-1]} ${o.slice(0,4)}</option>`).join('')}</select>`;
+  let x = `<h3>Exportar a calendario</h3>
+    <div class="exr"><label class="f" for="exd">Desde</label>${sel('exd', d)}<label class="f" for="exh">Hasta</label>${sel('exh', h)}</div>
+    <p class="note">Cada turno va de la presentación al fin con la clave como título (195, 7117…) y en la nota los destinos y el refrigerio. Si un evento ya existe, se corrige la clave o la hora pero tu nota se respeta. Descansos, DD, LZ, DC y vacaciones van como eventos de día entero.</p>
+    <div class="acts"><button class="btn" data-a="exics">Descargar .ics (iPhone)</button></div>
+    ${SOLO ? '' : '<h3 style="margin-top:14px">A tu calendario de Notion</h3>'}`;
+  if (SOLO) {}
+  else if (!EXP.cals) x += `<div class="acts"><button class="btn p" data-a="excals">Conectar con Notion</button></div>`;
+  else {
+    x += `<label class="f" for="excal">Calendario</label><select id="excal"><option value="">Elige uno…</option>${EXP.cals.map(c => `<option value="${esc(c.calendarId)}" ${EXP.cal && EXP.cal.calendarId===c.calendarId?'selected':''}>${esc(c.name)}${c.prov?' · '+esc(c.prov):''}</option>`).join('')}</select>
+      <div class="acts"><button class="btn p" data-a="explan" ${EXP.cal?'':'disabled'}>Revisar</button></div>`;
+    if (EXP.plan) {
+      const P = EXP.plan;
+      x += `<div class="plan"><p><b>${P.crear.length}</b> eventos nuevos · <b>${P.cambiar.length}</b> que cambian · <b>${P.iguales}</b> ya están bien</p>` +
+        (P.cambiar.length ? `<p class="note">Cambian: ${P.cambiar.slice(0, 12).map(({ e, x: o }) => `${fechaCorta(e.fecha)} ${esc(o.summary || '?')} → ${esc(e.summary)}`).join(' · ')}${P.cambiar.length > 12 ? '…' : ''}</p>` : '') +
+        (P.crear.length + P.cambiar.length ? `<div class="acts"><button class="btn p" data-a="exenv">Enviar a ${esc(EXP.cal.name)}</button><button class="btn" data-a="excan">Cancelar</button></div>` : '<p class="note">No hay nada que enviar.</p>') + `</div>`;
+    }
+  }
+  if (EXP.msg) x += `<p class="note" role="status">${esc(EXP.msg)}</p>`;
+  box.innerHTML = x;
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const a = t.dataset.a;
+  if (a === 'exics') exportarIcs();
+  if (a === 'excals') cargarCalendarios();
+  if (a === 'explan') { EXP.plan = null; planNotion(); }
+  if (a === 'exenv') { t.disabled = true; enviarNotion(); }
+  if (a === 'excan') { EXP.plan = null; expMsg(''); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'excal') { EXP.cal = (EXP.cals || []).find(c => c.calendarId === e.target.value) || null; EXP.plan = null; renderExport(); }
+  if (e.target.id === 'exd' || e.target.id === 'exh') { EXP.plan = null; renderExport(); }
+});
+
+window.__T = { S, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
+Store.init().then(() => { if (SOLO && S.perfil.grupo) recibirSemanal(true); });
+}
+
+</script>
+</body>
+</html>
