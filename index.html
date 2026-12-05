@@ -180,7 +180,7 @@ textarea{min-height:70px}
 <meta name="theme-color" content="#3b1533">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script>window.__SOLO=true;if(!window.claude)window.claude={use:async()=>null};</script>
+<script>window.__SOLO=true;if(!window.claude)window.claude={use:async()=>null};if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
 <header class="top"><div class="row">
