@@ -569,6 +569,16 @@ const Store = {
   }
 };
 
+/* ---------- SIV (número que se mete en el tren) y semidirectos a Laviana ---------- */
+const SIV = { 'GB-OV': '3300', 'OV-GB': '3301', 'GB-LA': '3303', 'LA-GB': '3302', 'GB-LA SD': '3355', 'LA-GB SD': '3374' };
+function sivDe(s) {
+  if (s.tipo !== 'T') return null;
+  const k = s.orig + '-' + s.dest;
+  let dur = E.toMin(s.arr) - E.toMin(s.dep); if (dur < 0) dur += 1440;
+  const sd = (k === 'GB-LA' || k === 'LA-GB') && dur <= 75; // semidirecto: 66-68 min; normal: 79-83 min
+  return { sd, siv: SIV[k + (sd ? ' SD' : '')] || null };
+}
+
 /* ---------- resolver un día ---------- */
 function plazoMil(fecha, codigo) {
   const h = +codigo.slice(1,3);
@@ -794,10 +804,10 @@ function renderDia() {
         const p = an.pausas.find(p => E.fmt(p.hasta) === s.dep && p.est === s.orig);
         if (p) h += `<li class="pz ${an.refrigerio===p?'ref':''}"><span></span><span>${an.refrigerio===p?'Refrigerio':'Parada'} de ${E.dur(p.min)} en ${esc(E.ST_NAME[p.est]||p.est)}</span><span></span></li>`;
       }
-      const ln = E.linea(s);
+      const ln = E.linea(s), sv = sivDe(s);
       const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? 'De viajero' : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
       const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
-      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren) : esc(s.tipo)}</span></li>`;
+      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${sv && sv.siv ? ' · SIV <b>'+esc(sv.siv)+'</b>' : ''}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : '') : esc(s.tipo)}</span></li>`;
     });
     h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
