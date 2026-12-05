@@ -850,7 +850,7 @@ function renderDat() {
   const gs = graficos();
   let h = `<div class="card"><h3>Tu perfil</h3>
     <label class="f" for="pnom">Nombre tal como sale en los asignas</label><input id="pnom" type="text" value="${esc(S.perfil.nombre)}" placeholder="APELLIDOS, NOMBRE" autocomplete="off">
-    <label class="f" for="pmat">Matrícula</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">${SOLO || Store.puedeCompartir ? `
+    <label class="f" for="pmat">Matrícula (opcional)</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">${SOLO || Store.puedeCompartir ? `
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
@@ -999,7 +999,7 @@ async function importarGrafico(file) {
 }
 
 async function importarAsigna(file) {
-  if (!S.perfil.nombre && !S.perfil.matricula) { log('Pon primero tu nombre o matrícula en el perfil para encontrar tu fila.'); return; }
+  if (!S.perfil.nombre) { log('Pon primero tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.'); return; }
   const sample = await claude.use('sample').catch(() => null);
   if (!sample) { log('La lectura de asignas escaneados necesita a Claude y no está disponible aquí. Puedes poner la clave del día a mano con "Cambiar turno".'); return; }
   const doc = await abrirPdf(file);
@@ -1018,15 +1018,15 @@ async function importarAsigna(file) {
   for (let i = 0; i < imgs.length; i += lim) {
     const lote = imgs.slice(i, i + lim);
     log(`Leyendo páginas ${i+1}–${i+lote.length}…`);
-    const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y su matrícula. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
-Busca SOLO la fila de: nombre "${S.perfil.nombre}"${S.perfil.matricula ? `, matrícula ${S.perfil.matricula}` : ''}.
+    const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y un número de teléfono de 6 cifras. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
+Busca SOLO la fila de: nombre "${S.perfil.nombre}" (el orden de nombre y apellidos puede variar).
 Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío.
-Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya): [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","matricula":"1234567"}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
+Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya): [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","telefono":"926174"}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
     try {
       const res = await sample.json(prompt, { images: lote, modelTier: 'complex' });
       (res.fechas || []).forEach(f => fechasVistas.add(f));
       for (const fl of (res.filas || [])) if (fl && fl.fecha && fl.clave) encontrados[fl.fecha] = fl;
-      for (const fl of (res.todas || [])) if (fl && fl.fecha && fl.clave && fl.nombre) todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre), matricula: /^0*$/.test(String(fl.matricula || '')) ? '' : String(fl.matricula) });
+      for (const fl of (res.todas || [])) if (fl && fl.fecha && fl.clave && fl.nombre) todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre), telefono: /^0*$/.test(String(fl.telefono || '')) ? '' : String(fl.telefono) });
     } catch (e) {
       log('No he podido leer estas páginas (' + (e && (e.code || e.message) || 'error') + ').');
       if (e && e.code === 'not_granted') return;
@@ -1084,14 +1084,13 @@ async function descifrarGrupo(env, pass) {
 const normNom = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const normMat = t => String(t || '').replace(/\D/g, '').replace(/^0+/, '');
 function esMiFila(fl) {
-  const m = normMat(S.perfil.matricula), n = normNom(S.perfil.nombre);
-  if (m && normMat(fl.matricula) === m) return true;
+  const n = normNom(S.perfil.nombre);
   return !!n && normNom(fl.nombre) === n;
 }
 async function recibirSemanal(silencioso) {
   const say = t => { if (!silencioso || vista === 'dat') log(t); };
   if (!S.perfil.grupo) return say('Pon la contraseña de grupo en tu perfil.');
-  if (!S.perfil.matricula && !S.perfil.nombre) return say('Pon tu matrícula en el perfil para encontrar tu fila.');
+  if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
   let env;
   try { const r = await fetch('semanal.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); env = await r.json(); }
   catch (e) { return say('Todavía no hay ningún semanal publicado, o no hay conexión.'); }
