@@ -506,6 +506,7 @@ const Store = {
   db: null, uid: null, puedeCompartir: false, cola: Promise.resolve(), sucio: new Set(), ultimo: {},
   base() { return `data/users/${this.uid}`; },
   async init() {
+    try { if (SOLO && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
     try { const l = localStorage.getItem('turnos-estado'); if (l) Object.assign(S, JSON.parse(l)); } catch {}
     render();
     try {
@@ -711,6 +712,8 @@ function renderCal() {
     const f = addDays(iso(ahora), i), o = resolver(f);
     if (o.milEstado === 'pendiente') { const p = plazoMil(f, o.mil); b.push(`El ${o.mil} del ${fechaLarga(f).toLowerCase()} pueden pincharlo hasta ${p.getDate()===ahora.getDate()?'hoy':'el '+fechaCorta(iso(p))} a las ${pad(p.getHours())}:00. Si no cambias nada, se marcará como librado.`); }
   }
+  if (SOLO && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches)
+    b.unshift('Ábrela desde el icono de tu pantalla de inicio (Compartir → Añadir a pantalla de inicio). En Safari o desde un enlace de WhatsApp los datos no se guardan en el mismo sitio y se pueden perder.');
   $('#banner').innerHTML = b.map(x=>`<div class="banner">${esc(x)}</div>`).join('');
   const vac = !Object.keys(S.dias).length;
   $('#vacio').style.display = vac ? 'block' : 'none';
