@@ -159,7 +159,7 @@ textarea{min-height:70px}
 
 .contl{list-style:none;margin:10px 0 0;padding:0;max-height:360px;overflow:auto}
 .contl li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-top:1px solid var(--line)}
-.contl a{font-weight:600;color:var(--brand2);white-space:nowrap;text-decoration:none;font-variant-numeric:tabular-nums}
+.contl b{font-weight:600;color:var(--brand2);white-space:nowrap;-webkit-user-select:text;user-select:text;font-variant-numeric:tabular-nums}
 
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1151,7 +1151,7 @@ function renderContactos() {
   const q = normNom(contQ), V = q ? L.filter(c => q.split(' ').every(w => normNom(c.nombre).includes(w))) : L;
   return `<div class="card" id="cont"><h3>Teléfonos de compañeros</h3>
     <label class="f" for="contq">Buscar</label><input id="contq" type="search" value="${esc(contQ)}" placeholder="Nombre o apellido" autocomplete="off">
-    <ul class="contl">${V.map(c => `<li><span>${esc(c.nombre)}</span><a href="tel:${esc(c.telefono)}">${esc(c.telefono)}</a></li>`).join('') || '<li class="note">Nadie con ese nombre.</li>'}</ul>
+    <ul class="contl">${V.map(c => `<li><span>${esc(c.nombre)}</span><b>${esc(c.telefono)}</b></li>`).join('') || '<li class="note">Nadie con ese nombre.</li>'}</ul>
     <p class="note">${L.length} compañeros, sacados de los asignas.</p></div>`;
 }
 document.addEventListener('input', e => {
