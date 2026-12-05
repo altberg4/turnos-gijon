@@ -772,7 +772,7 @@ function renderDia() {
     </div>`;
     h += timeline(t, an);
     h += '<ul class="segs">';
-    h += `<li><span class="tm">${esc(t.pres)}</span><span class="tx"><b>Presentación</b> en ${esc(E.ST_NAME[t.segs[0].orig]||t.segs[0].orig)}<small>${t.segs[0].encender?'Enciendes el tren (30 min de preparación)':'Revisiones antes de salir'}</small></span><span></span></li>`;
+    h += `<li><span class="tm">${esc(t.pres)}</span><span class="tx"><b>Presentación</b> en ${esc(E.ST_NAME[t.segs[0].orig]||t.segs[0].orig)}<small>${t.segs[0].encender?'Toma larga: enciendes el tren':'Toma corta: coges el tren de un compañero'}</small></span><span></span></li>`;
     t.segs.forEach((s, i) => {
       if (i > 0) {
         const p = an.pausas.find(p => E.fmt(p.hasta) === s.dep && p.est === s.orig);
@@ -783,7 +783,7 @@ function renderDia() {
       const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
       h += `<li><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren) : esc(s.tipo)}</span></li>`;
     });
-    h += `<li><span class="tm">${esc(t.fin)}</span><span class="tx"><b>Finalización</b><small>Revisiones al llegar</small></span><span></span></li></ul>`;
+    h += `<li><span class="tm">${esc(t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
   h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
   if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) h += `<button class="btn" data-a="finreal">Hora real de salida</button>`;
