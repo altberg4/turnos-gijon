@@ -157,6 +157,10 @@ textarea{min-height:70px}
 .exr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center}.exr label.f{margin:0}
 .plan{background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:10px}.plan p{margin:4px 0}
 
+.contl{list-style:none;margin:10px 0 0;padding:0;max-height:360px;overflow:auto}
+.contl li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-top:1px solid var(--line)}
+.contl a{font-weight:600;color:var(--brand2);white-space:nowrap;text-decoration:none;font-variant-numeric:tabular-nums}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -506,7 +510,7 @@ const Store = {
       const priv = await db.doc(`${this.base()}/graficos`).get();
       clearTimeout(to);
       let dias = {};
-      if (snap.exists) { const d = snap.data(); S.perfil = d.perfil || S.perfil; S.cambios = JSON.parse(d.cambios || '[]'); if (d.dias) { dias = JSON.parse(d.dias); this.sucio.add('migrar'); } }
+      if (snap.exists) { const d = snap.data(); S.perfil = d.perfil || S.perfil; S.cambios = JSON.parse(d.cambios || '[]'); try { S.contactos = JSON.parse(d.contactos || '{}'); } catch {} if (d.dias) { dias = JSON.parse(d.dias); this.sucio.add('migrar'); } }
       for (const doc of años.docs) if (/^anio-\d{4}$/.test(doc.id)) { const x = JSON.parse(doc.data().dias || '{}'); Object.assign(dias, x); this.ultimo[doc.id] = doc.data().dias; }
       if (snap.exists || años.docs.some(d => /^anio-/.test(d.id))) S.dias = dias;
       else if (Object.keys(S.dias).length) this.sucio.add('estado');
@@ -539,7 +543,7 @@ const Store = {
               await this.db.doc(`${this.base()}/${k}`).set({ dias: txt });
               this.ultimo[k] = txt;
             }
-            await this.db.doc(`${this.base()}/estado`).set({ perfil: S.perfil, cambios: JSON.stringify(S.cambios.slice(-600)) });
+            await this.db.doc(`${this.base()}/estado`).set({ perfil: S.perfil, cambios: JSON.stringify(S.cambios.slice(-600)), contactos: JSON.stringify(S.contactos || {}) });
           }
           if (pend.includes('graficos')) {
             const comp = S.graficos.filter(g => g.compartido), priv = S.graficos.filter(g => !g.compartido);
@@ -850,7 +854,8 @@ function renderDat() {
   const gs = graficos();
   let h = `<div class="card"><h3>Tu perfil</h3>
     <label class="f" for="pnom">Nombre tal como sale en los asignas</label><input id="pnom" type="text" value="${esc(S.perfil.nombre)}" placeholder="APELLIDOS, NOMBRE" autocomplete="off">
-    <label class="f" for="pmat">Matrícula (opcional)</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">${SOLO || Store.puedeCompartir ? `
+    <label class="f" for="pmat">Matrícula (opcional)</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">
+    <label class="f" for="ptel">Teléfono (opcional)</label><input id="ptel" type="tel" value="${esc(S.perfil.telefono||'')}" inputmode="tel" autocomplete="off">${SOLO || Store.puedeCompartir ? `
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
@@ -860,6 +865,7 @@ function renderDat() {
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += `<div class="card" id="exp"></div>`;
+  h += renderContactos();
   h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
@@ -1035,6 +1041,7 @@ Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos lo
     prog(0.3 + (i + lote.length) / imgs.length * 0.7);
   }
   aplicarAsigna(encontrados, fechasVistas, 'el asigna');
+  guardarContactos(todas);
   if (todas.length) publicarSemanal(file.name, [...fechasVistas].sort(), todas).catch(e => log('No se pudo dejar el semanal para los compañeros (' + (e && (e.code || e.message) || 'error') + ').'));
 }
 
@@ -1107,6 +1114,7 @@ async function recibirSemanal(silencioso) {
     for (const fl of (w.filas || [])) if (fl && fl.fecha && fl.clave && esMiFila(fl)) enc[fl.fecha] = fl;
     log(`Semanal ${w.titulo || w.id}: ${Object.keys(enc).length} días tuyos.`);
     total += aplicarAsigna(enc, fechas, 'el semanal');
+    guardarContactos(w.filas || []);
     vistos.add(w.id + '@' + (w.emitido || ''));
   }
   S.semanalesVistos = [...vistos].slice(-60);
@@ -1130,6 +1138,29 @@ async function publicarSemanal(nombre, fechas, filas) {
   log(`Semanal ${id} guardado para los compañeros (${filas.length} filas). Les llegará en la próxima copia a la web.`);
 }
 
+/* teléfonos de compañeros: salen junto al nombre en los asignas */
+function guardarContactos(filas) {
+  const C = S.contactos || {};
+  for (const fl of filas) { const k = normNom(fl.nombre), t = String(fl.telefono || '').replace(/\D/g, ''); if (k && t && !/^0+$/.test(t)) C[k] = { nombre: fl.nombre, telefono: t, visto: fl.fecha || '' }; }
+  S.contactos = C;
+}
+let contQ = '';
+function renderContactos() {
+  const L = Object.values(S.contactos || {}).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  if (!L.length) return `<div class="card"><h3>Teléfonos de compañeros</h3><p class="note">Aparecerán aquí cuando se cargue un semanal: salen junto a cada nombre en el asigna.</p></div>`;
+  const q = normNom(contQ), V = q ? L.filter(c => q.split(' ').every(w => normNom(c.nombre).includes(w))) : L;
+  return `<div class="card" id="cont"><h3>Teléfonos de compañeros</h3>
+    <label class="f" for="contq">Buscar</label><input id="contq" type="search" value="${esc(contQ)}" placeholder="Nombre o apellido" autocomplete="off">
+    <ul class="contl">${V.map(c => `<li><span>${esc(c.nombre)}</span><a href="tel:${esc(c.telefono)}">${esc(c.telefono)}</a></li>`).join('') || '<li class="note">Nadie con ese nombre.</li>'}</ul>
+    <p class="note">${L.length} compañeros, sacados de los asignas.</p></div>`;
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'contq') return;
+  contQ = e.target.value; const box = $('#cont'); if (!box) return;
+  const pos = e.target.selectionStart; box.outerHTML = renderContactos();
+  const i = $('#contq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch {} }
+});
+
 
 /* ---------- eventos ---------- */
 let ultTap = 0;
@@ -1149,7 +1180,7 @@ document.addEventListener('click', async e => {
   if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
   if (a === 'deshacer') { const r = S.dias[sel]; S.dias[sel] = { ...r, ...r.anterior, anterior: null }; S.cambios.push({ fecha: sel, de: r.codigo, a: r.anterior.codigo || '', motivo: 'Deshecho', ts: Date.now() }); Store.guardar(); render(); }
-  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
+  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
   if (a === 'copiar') { try { await navigator.clipboard.writeText(JSON.stringify({ perfil: S.perfil, dias: S.dias, cambios: S.cambios })); t.textContent = 'Copiado'; } catch { t.textContent = 'No se pudo copiar'; } }
