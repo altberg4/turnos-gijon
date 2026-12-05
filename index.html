@@ -173,6 +173,12 @@ textarea{min-height:70px}
 .ahora::before{content:'';position:absolute;left:0;top:-3.5px;width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--acc) 70%,transparent)}
 .ahorainf{margin:10px 0 2px;text-align:right;font:500 12px Barlow;color:var(--mute)}
 
+.resl{list-style:none;margin:8px 0;padding:0;max-height:60vh;overflow:auto}
+.resl li{display:grid;grid-template-columns:44px 84px 1fr;gap:6px;align-items:baseline;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.resl li b{font:700 15px "Barlow Condensed"}
+.resl .hr{font:500 13px "Barlow Condensed";color:var(--mute)}
+.resl li.yo{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:6px}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -523,7 +529,7 @@ const Store = {
       const priv = await db.doc(`${this.base()}/graficos`).get();
       clearTimeout(to);
       let dias = {};
-      if (snap.exists) { const d = snap.data(); S.perfil = d.perfil || S.perfil; S.cambios = JSON.parse(d.cambios || '[]'); try { S.contactos = JSON.parse(d.contactos || '{}'); } catch {} if (d.dias) { dias = JSON.parse(d.dias); this.sucio.add('migrar'); } }
+      if (snap.exists) { const d = snap.data(); S.perfil = d.perfil || S.perfil; S.cambios = JSON.parse(d.cambios || '[]'); try { S.contactos = JSON.parse(d.contactos || '{}'); } catch {} try { S.residencia = JSON.parse(d.residencia || '{}'); } catch {} if (d.dias) { dias = JSON.parse(d.dias); this.sucio.add('migrar'); } }
       for (const doc of años.docs) if (/^anio-\d{4}$/.test(doc.id)) { const x = JSON.parse(doc.data().dias || '{}'); Object.assign(dias, x); this.ultimo[doc.id] = doc.data().dias; }
       if (snap.exists || años.docs.some(d => /^anio-/.test(d.id))) S.dias = dias;
       else if (Object.keys(S.dias).length) this.sucio.add('estado');
@@ -556,7 +562,7 @@ const Store = {
               await this.db.doc(`${this.base()}/${k}`).set({ dias: txt });
               this.ultimo[k] = txt;
             }
-            await this.db.doc(`${this.base()}/estado`).set({ perfil: S.perfil, cambios: JSON.stringify(S.cambios.slice(-600)), contactos: JSON.stringify(S.contactos || {}) });
+            await this.db.doc(`${this.base()}/estado`).set({ perfil: S.perfil, cambios: JSON.stringify(S.cambios.slice(-600)), contactos: JSON.stringify(S.contactos || {}), residencia: JSON.stringify(S.residencia || {}) });
           }
           if (pend.includes('graficos')) {
             const comp = S.graficos.filter(g => g.compartido), priv = S.graficos.filter(g => !g.compartido);
@@ -754,7 +760,7 @@ function renderPrevia() {
   } else if (o.rec.etiqueta) h += `<p class="note">${esc(o.rec.etiqueta)}</p>`;
   for (const f of o.flags) h += `<p class="${f.c==='b'?'bad':'warn'}" style="margin:4px 0"><b>${esc(f.ts||f.t)}</b></p>`;
   if (o.rec.nota) h += `<p class="note">Nota: ${esc(o.rec.nota)}</p>`;
-  h += `<div class="acts"><button class="btn p" data-a="verdia">Ver día</button><button class="btn" data-a="cambiar">Cambiar turno</button></div></div>`;
+  h += `<div class="acts"><button class="btn p" data-a="verdia">Ver día</button><button class="btn" data-a="cambiar">Cambiar turno</button><button class="btn" data-a="residencia">Residencia</button></div></div>`;
   el.innerHTML = h;
 }
 
@@ -1084,7 +1090,7 @@ Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos lo
     prog(0.3 + (i + lote.length) / imgs.length * 0.7);
   }
   aplicarAsigna(encontrados, fechasVistas, 'el asigna');
-  guardarContactos(todas);
+  guardarContactos(todas); guardarResidencia(todas);
   if (todas.length) publicarSemanal(file.name, [...fechasVistas].sort(), todas).catch(e => log('No se pudo dejar el semanal para los compañeros (' + (e && (e.code || e.message) || 'error') + ').'));
 }
 
@@ -1148,6 +1154,8 @@ async function recibirSemanal(silencioso) {
   try { pack = await descifrarGrupo(env, S.perfil.grupo); }
   catch { return say('La contraseña de grupo no es correcta.'); }
   const semanas = (pack.semanas || []).filter(w => w && w.id);
+  for (const w of [...semanas].sort((a, b) => (a.emitido || '') < (b.emitido || '') ? -1 : 1)) guardarResidencia(w.filas || []);
+  Store.guardar();
   const vistos = new Set(S.semanalesVistos || []);
   const nuevas = silencioso ? semanas.filter(w => !vistos.has(w.id + '@' + (w.emitido || ''))) : semanas;
   if (!nuevas.length) return say('No hay semanales nuevos.');
@@ -1204,6 +1212,34 @@ document.addEventListener('input', e => {
   const i = $('#contq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch {} }
 });
 
+/* residencia: turno de cada compañero por día, sacado de los asignas */
+function guardarResidencia(filas) {
+  const R = S.residencia || {}, nuevo = {};
+  for (const fl of filas) if (fl && fl.fecha && fl.clave && fl.nombre) (nuevo[fl.fecha] = nuevo[fl.fecha] || []).push([String(fl.clave), String(fl.nombre)]);
+  Object.assign(R, nuevo);
+  const lim = addDays(iso(new Date()), -40);
+  for (const f of Object.keys(R)) if (f < lim) delete R[f];
+  S.residencia = R;
+}
+function horarioClave(clave, fecha) {
+  const t = graficoPara(fecha).tareas[clave];
+  if (t) return { ini: t.pres, fin: t.fin };
+  const m = /^[78](\d\d)(\d)$/.exec(clave);
+  if (m) { const h = +m[1]; return { ini: pad(h) + ':00', fin: pad((h + +m[2]) % 24) + ':00' }; }
+  return null;
+}
+function dlgResidencia() {
+  const L = (S.residencia || {})[sel] || [], yo = normNom(S.perfil.nombre);
+  const filas = L.map(([c, n]) => ({ c, n, h: horarioClave(c, sel) }))
+    .sort((a, b) => (a.h ? a.h.ini : '99') < (b.h ? b.h.ini : '99') ? -1 : (a.h ? a.h.ini : '99') > (b.h ? b.h.ini : '99') ? 1 : a.c.localeCompare(b.c));
+  const body = filas.length
+    ? `<ul class="resl">${filas.map(x => `<li${yo && normNom(x.n) === yo ? ' class="yo"' : ''}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}</span></li>`).join('')}</ul><p class="note">${filas.length} turnos, ordenados por hora de presentación. Sacado del asigna.</p>`
+    : `<p class="note">No hay asigna de este día. Aparece cuando se carga el semanal o el de puente que lo incluye.</p>`;
+  $('#sh-in').innerHTML = `<h3>Residencia · ${esc(fechaLarga(sel).toLowerCase())}</h3>${body}<div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sheet').classList.add('on');
+  $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+}
+
 
 /* ---------- eventos ---------- */
 let ultTap = 0;
@@ -1218,6 +1254,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.a === 'verdia') { vista = 'dia'; render(); window.scrollTo(0,0); return; }
   const a = t.dataset.a;
   if (a === 'cambiar') dlgCambiar();
+  if (a === 'residencia') dlgResidencia();
   if (a === 'finreal') dlgFinReal();
   if (a === 'iniciocond') dlgInicioCond();
   if (a === 'nota') dlgNota();
