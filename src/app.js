@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.44';
+const VERSION = '2.45';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -229,7 +229,7 @@ function render() {
 }
 
 function horasTxt(o) {
-  if (!o.tarea) return o.tipo === 'DD' ? 'detraíble' : o.tipo === 'OTRO' ? (o.rec.etiqueta || '') : '';
+  if (!o.tarea) return o.tipo === 'OTRO' ? (o.rec.etiqueta || '') : '';
   return o.tarea.pres + '\n' + o.tarea.fin;
 }
 function renderCal() {
