@@ -521,7 +521,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.38';
+const VERSION = '2.39';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -562,7 +562,7 @@ const Store = {
       render();
     } catch (e) { this.aviso(); }
   },
-  aviso(t) { $('#modo').textContent = t || (SOLO ? 'Guardado en este móvil. Haz copia de seguridad de vez en cuando.' : 'Guardado solo en este navegador'); },
+  aviso(t) { $('#modo').textContent = t || (SOLO ? 'Guardado en este móvil.' : 'Guardado solo en este navegador'); },
   guardar(que = ['estado']) {
     que.forEach(q => this.sucio.add(q));
     try { localStorage.setItem('turnos-estado', JSON.stringify(S)); } catch {}
@@ -645,15 +645,15 @@ function resolver(fecha) {
       o.exceso = Math.max(0, jor - E.LIMITE_JORNADA);
       o.reclamar = o.jornadaReal != null ? Math.max(0, o.jornadaReal - Math.max(o.an.jornada, E.LIMITE_JORNADA)) : 0;
       const p = E.toMin(o.tarea.pres); o.franja = p < 690 ? 'M' : p < 900 ? 'I' : 'T';
-      if (o.an.maxConduccion > E.LIMITE_CONDUCCION) o.flags.push({ t:'Conducción continuada de '+E.dur(o.an.maxConduccion)+' antes del refrigerio (máx. 5:30)', c:'b' });
-      if (o.reclamar) o.flags.push({ t:'Exceso de '+E.dur(o.reclamar)+' para reclamar a Programación (jornada real '+E.dur(jor)+')', ts:'Exceso de jornada: '+E.dur(o.reclamar), c:'b' });
-      if (o.excesoPrevisto) o.flags.push({ t:'Exceso de jornada previsto: '+E.dur(o.excesoPrevisto)+' (jornada '+E.dur(o.an.jornada)+'; ya previsto, no hay que reclamarlo)', ts:'Exceso de jornada: '+E.dur(o.excesoPrevisto), c:'w' });
+      if (o.an.maxConduccion > E.LIMITE_CONDUCCION) o.flags.push({ t:'Conducción continuada de '+E.dur(o.an.maxConduccion), c:'b', kpi:true });
+      if (o.reclamar) o.flags.push({ t:'Exceso de '+E.dur(o.reclamar)+' para reclamar a Programación (jornada real '+E.dur(jor)+')', ts:'Exceso de jornada: '+E.dur(o.reclamar), c:'b', kpi:true });
+      if (o.excesoPrevisto) o.flags.push({ t:'Exceso de jornada previsto: '+E.dur(o.excesoPrevisto)+' (jornada '+E.dur(o.an.jornada)+'; ya previsto, no hay que reclamarlo)', ts:'Exceso de jornada: '+E.dur(o.excesoPrevisto), c:'w', kpi:true, menor:true });
     }
   }
   const dc = DESC_MAP[fecha];
-  if (dc) { o.descanso = dc; if (dc.efectivo < DESCANSO_ABS) o.flags.push({ t:`Descanso entre jornadas de ${E.dur(dc.efectivo)} (mínimo 12 h)`, c:'b' }); else if (dc.merma) o.flags.push({ t:`Descanso de ${E.dur(dc.efectivo)} desde el ${fechaCorta(dc.desde)}: ${E.dur(dc.merma)} de merma (menos de 14 h)${dc.noCuenta?'. No se suma porque el 7mil está librado':''}`, c:'w' }); }
+  if (dc) { o.descanso = dc; if (dc.efectivo < DESCANSO_ABS) o.flags.push({ t:`Descanso de ${E.dur(dc.efectivo)} (mínimo 12 h)`, c:'b', kpi:true }); else if (dc.merma) o.flags.push({ t:`Descanso de ${E.dur(dc.efectivo)}: merma ${E.dur(dc.merma)}${dc.noCuenta?' (no se suma, 7mil librado)':''}`, c:'w', kpi:true }); }
   if (FESTIVOS[fecha]) o.festivo = FESTIVOS[fecha];
-  if (r.difiere) o.flags.push({ t:'Este día no coincide con el gráfico de tareas: se usa lo que dice '+(r.origenDetalle||'la asignación'), c:'w' });
+  if (r.difiere) o.flags.push({ t:'Distinto del gráfico: se usa '+(r.origenDetalle||'la asignación'), c:'w', menor:true });
   return o;
 }
 // cuenta como día trabajado para los 215
@@ -737,7 +737,7 @@ function renderCal() {
     if (o.mil && o.milEstado === 'trabajado') sub = o.tarea ? o.tarea.pres+'\nreserva' : '';
     let bar = '';
     if (o.tarea && o.tipo === 'TURNO') bar = '<span class="bar">' + o.tarea.segs.filter(s=>s.tipo==='T').map(s => `<i style="background:${COLOR[E.linea(s)]}"></i>`).join('') + '</span>';
-    const fl = o.flags.find(x=>x.c==='b') ? '<span class="flag b">!</span>' : o.descanso ? '<span class="flag">z</span>' : o.rec.difiere ? '<span class="flag">≠</span>' : o.flags.length ? '<span class="flag">!</span>' : (o.ddPinchado ? '<span class="flag b">P</span>' : '');
+    const fl = o.flags.find(x=>x.c==='b') ? '<span class="flag b">!</span>' : o.descanso ? '<span class="flag">z</span>' : o.rec.difiere ? '<span class="flag">≠</span>' : o.flags.some(x=>!x.menor) ? '<span class="flag">!</span>' : (o.ddPinchado ? '<span class="flag b">P</span>' : '');
     const cls = ['d','t-'+o.tipo, f===hoy?'hoy':'', f===sel?'sel':'', o.festivo?'fest':'', o.rec.origen==='manual'?'man':''].join(' ');
     const fr = o.franja ? `<i class="fr fr-${o.franja}" title="${FRANJA[o.franja]}">${o.franja}</i>` : '';
     h += `<button class="${cls}" data-f="${f}" aria-label="${esc(fechaLarga(f)+' '+code+(o.festivo?' festivo':''))}" aria-pressed="${f===sel}"><span class="n"><b>${d}</b></span>${fr}<span class="c">${esc(code)}</span><span class="h">${esc(sub)}</span>${bar}${fl}</button>`;
@@ -806,7 +806,7 @@ function htmlDia(consulta) {
   if (o.ddPinchado) chips += ` <span class="chip r">DD pinchado</span>`;
   let h = `<div class="card"><div class="dhead"><h2>${esc(o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo]||'Sin datos'))}</h2><div>${chips}</div></div>`;
   if (o.tipo === 'TURNO' && t && t.dias) h += `<p class="note">Tarea de ${esc(t.dias)} · gráfico en vigor desde ${esc(g.vigor.split('-').reverse().join('/'))}</p>`;
-  for (const f of o.flags) h += `<p class="${f.c==='b'?'bad':'warn'}"><b>${esc(f.t)}</b></p>`;
+  for (const f of o.flags.filter(x => !x.kpi)) h += `<p class="${f.c==='b'?'bad':'warn'}"><b>${esc(f.t)}</b></p>`;
   if (r.etiqueta && !t) h += `<p class="note">${esc(r.etiqueta)}</p>`;
   if (t && an) {
     const jor = o.jornadaReal ?? an.jornada;
@@ -932,30 +932,34 @@ function renderRes() {
 
 function renderDat() {
   const gs = graficos();
-  let h = `<div class="card"><h3>Tu perfil</h3>
+  let h = '';
+  h += `<div class="card"><h3>Tu perfil</h3>
     <label class="f" for="pnom">Nombre tal como sale en los asignas</label><input id="pnom" type="text" value="${esc(S.perfil.nombre)}" placeholder="APELLIDOS, NOMBRE" autocomplete="off">
     <label class="f" for="pmat">Matrícula (opcional)</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">
     <label class="f" for="ptel">Teléfono (opcional)</label><input id="ptel" type="tel" value="${esc(S.perfil.telefono||'')}" inputmode="tel" autocomplete="off">${SOLO || Store.puedeCompartir ? `
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
+  h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
+    <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
+    <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
+    <div class="acts"><button class="btn p" data-a="consulta">Ver turno</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
-    <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Anual: rellena solo los días que aún no tienen nada.</p>
+    <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
     <label class="btn">Anual (PDF)<input type="file" accept="application/pdf" id="f-anu" hidden></label>
     ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
-  h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
-    <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
-    <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
-    <div class="acts"><button class="btn p" data-a="consulta">Ver turno</button></div></div>`;
-  h += `<div class="card" id="exp"></div>`;
   h += renderContactos();
+  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button></div>`;
+  h += `<div class="card" id="exp"></div>`;
   h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
-  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button></div>`;
-  h += `<div class="card"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}</p><div class="acts"><button class="btn" data-a="copiar">Copiar datos</button><button class="btn" data-a="pegar">Pegar datos</button><button class="btn" data-a="borrar">Borrar mis días</button></div></div>`;
+  { const uc = S.perfil.ultimaCopia, ult = uc ? Math.floor((Date.now() - uc) / 864e5) : null;
+  h += `<div class="card" id="bk"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}${SOLO ? ' Tus datos solo están en este móvil: guarda una copia de vez en cuando (en Archivos, iCloud o mándatela por WhatsApp).' : ''}</p>
+    <p class="note ${SOLO && Object.keys(S.dias).length && (ult === null || ult > 30) ? 'warn' : ''}">Última copia: ${ult === null ? 'ninguna' : ult === 0 ? 'hoy' : ult === 1 ? 'ayer' : 'hace ' + ult + ' días'}</p>
+    <div class="acts"><button class="btn p" data-a="bkdesc">Descargar copia</button><label class="btn">Cargar copia<input type="file" accept=".json,application/json,text/plain" id="f-bk" hidden></label><button class="btn" data-a="borrar">Borrar mis días</button></div><p class="note" id="bkmsg"></p></div>`; }
   h += `<p class="note ver">Versión ${VERSION}${SOLO ? ' · para compañeros' : ' · en Claude'}</p>`;
   $('#v-dat').innerHTML = h;
   renderExport();
@@ -1077,7 +1081,7 @@ async function importarMensual(file) {
   let n = 0, sal = 0, dif = 0;
   for (const f of fechas) {
     const d = m.dias[f], prev = S.dias[f] || {};
-    if (prev.origen === 'manual' || prev.origen === 'asigna') { sal++; continue; }
+    if (prev.origen === 'manual') { sal++; continue; }
     let codigo = d.codigo, etiqueta = d.etiqueta;
     const rec = { ...prev, codigo, etiqueta, origen: 'mensual', override: null, difiere: false, origenDetalle: 'el mensual' };
     if (codigo === 'LIBR' && /detra/i.test(etiqueta)) { rec.codigo = 'DD'; rec.ddOrig = true; }
@@ -1095,9 +1099,42 @@ async function importarMensual(file) {
     }
     S.dias[f] = rec; n++;
   }
-  log(`Listo: ${n} días cargados del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length-1])}. ${dif} distintos del gráfico. ${sal ? sal + ' días no se tocaron porque ya tenían un cambio tuyo o del asigna.' : ''}`);
+  log(`Listo: ${n} días cargados del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length-1])}. ${dif} distintos del gráfico. ${sal ? sal + ' días no se tocaron porque los cambiaste a mano.' : ''}`);
   const d0 = parseISO(fechas[0]); mes = { y: d0.getFullYear(), m: d0.getMonth() };
   Store.guardar(); renderDat();
+}
+
+/* ---------- copia de seguridad en archivo ---------- */
+function datosCopia() { return { app: 'turnos-gijon', v: 1, fecha: new Date().toISOString(), version: VERSION, perfil: S.perfil, dias: S.dias, cambios: S.cambios, contactos: S.contactos || {}, residencia: S.residencia || {}, semanalesVistos: S.semanalesVistos || [], graficos: (S.graficos || []).filter(g => !g.base) }; }
+const bkMsg = t => { const m = $('#bkmsg'); if (m) m.textContent = t; };
+async function descargarCopia() {
+  const hoy = iso(new Date()), name = `turnos-copia-${hoy}.json`, txt = JSON.stringify(datosCopia());
+  const blob = new Blob([txt], { type: 'application/json' });
+  const hecho = () => { S.perfil = { ...S.perfil, ultimaCopia: Date.now() }; Store.guardar(); renderDat(); bkMsg(`Copia guardada (${name}).`); };
+  if (!SOLO) {
+    const dl = await claude.use('downloads').catch(() => null);
+    if (!dl) return bkMsg('Este visor no permite descargar archivos.');
+    try { await dl.save({ filename: name, data: blob }); hecho(); } catch (e) { bkMsg('No se descargó la copia' + (e && e.code ? ` (${e.code})` : '') + '.'); }
+    return;
+  }
+  try {
+    const file = new File([txt], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Copia de mis turnos' }); hecho(); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return bkMsg('No se guardó la copia.'); }
+  const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  hecho();
+}
+async function cargarCopia(file) {
+  let d; try { d = JSON.parse(await file.text()); } catch { return bkMsg('Ese archivo no es una copia de la app.'); }
+  if (!d || !d.dias || typeof d.dias !== 'object') return bkMsg('Ese archivo no es una copia de la app.');
+  const n = Object.keys(d.dias).length;
+  hoja(`<h3>Cargar copia</h3><p>Copia del ${esc(d.fecha ? fechaCorta(d.fecha.slice(0, 10)) : '¿?')} con ${n} días. Sustituye tus días, cambios y perfil actuales por los de la copia.</p>`, () => {
+    S.perfil = { ...S.perfil, ...(d.perfil || {}) }; S.dias = d.dias; S.cambios = d.cambios || [];
+    if (d.contactos) S.contactos = d.contactos; if (d.residencia) S.residencia = d.residencia; if (d.semanalesVistos) S.semanalesVistos = d.semanalesVistos;
+    const vig = new Set((S.graficos || []).map(g => g.vigor)); let ng = 0; for (const g of d.graficos || []) if (g && g.vigor && g.tareas && !vig.has(g.vigor)) { S.graficos.push(g); ng++; } if (ng) Store.guardar(['graficos']);
+    if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema);
+  });
+  const ok = $('#sh-ok'); if (ok) ok.textContent = 'Cargar copia';
 }
 
 /* ---------- anual ("Desarrollo anual"): solo rellena días sin datos ---------- */
@@ -1163,7 +1200,7 @@ async function importarAnual(file) {
   let n = 0, sal = 0;
   for (const f of fechas) {
     const prev = S.dias[f] || {}, t = a.dias[f];
-    if (prev.codigo && prev.origen !== 'anual') { sal++; continue; }
+    if (prev.origen === 'manual') { sal++; continue; }
     const rec = { ...prev, origen: 'anual', origenDetalle: 'el anual', override: null, difiere: false, etiqueta: '' };
     delete rec.ddOrig; delete rec.milOrig;
     if (t === 'D') { rec.codigo = 'LIBR'; rec.etiqueta = 'Descanso'; }
@@ -1175,7 +1212,7 @@ async function importarAnual(file) {
     if (pinch.has(f)) { rec.ddOrig = true; log(`${fechaCorta(f)}: ${t} es un DD pinchado (al ciclo le falta un DD).`); }
     S.dias[f] = rec; n++;
   }
-  log(`Listo: ${n} días cargados del anual ${a.anio}${sal ? `; ${sal} no se tocaron porque ya tenían datos (mensual, asigna o cambio tuyo)` : ''}.`);
+  log(`Listo: ${n} días cargados del anual ${a.anio}${sal ? `; ${sal} no se tocaron porque los cambiaste a mano` : ''}.`);
   Store.guardar(); renderDat();
 }
 
@@ -1404,8 +1441,7 @@ document.addEventListener('click', async e => {
   if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
-  if (a === 'copiar') { try { await navigator.clipboard.writeText(JSON.stringify({ perfil: S.perfil, dias: S.dias, cambios: S.cambios })); t.textContent = 'Copiado'; } catch { t.textContent = 'No se pudo copiar'; } }
-  if (a === 'pegar') hoja('<h3>Pegar datos</h3><label class="f" for="pg">Pega aquí una copia de tus datos</label><textarea id="pg"></textarea><p class="note" id="pgi"></p>', () => { try { const d = JSON.parse($('#pg').value); if (!d.dias) throw 0; S.perfil = d.perfil || S.perfil; S.dias = d.dias; S.cambios = d.cambios || []; } catch { $('#pgi').innerHTML = '<span class="bad">No es una copia válida.</span>'; return false; } });
+  if (a === 'bkdesc') descargarCopia();
   if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. No se puede deshacer.</p>', () => { S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
 });
 $('#prev').onclick = () => nav(-1); $('#next').onclick = () => nav(1);
@@ -1418,6 +1454,7 @@ function nav(d) {
 $('#hoy').onclick = () => { const d = new Date(); mes = { y: d.getFullYear(), m: d.getMonth() }; sel = iso(d); render(); };
 document.addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (e.target.id === 'f-bk') { cargarCopia(f).finally(() => { e.target.value = ''; }); return; }
   const fn = { 'f-anu': importarAnual, 'f-men': importarMensual, 'f-asg': importarAsigna, 'f-gra': importarGrafico }[e.target.id];
   if (fn) { logTxt = ''; $('#log') && ($('#log').textContent = ''); fn(f).catch(err => log('Error: ' + (err && err.message || err))).finally(() => { e.target.value = ''; }); }
 });
