@@ -765,7 +765,7 @@ function renderPrevia() {
   } else if (o.rec.etiqueta) h += `<p class="note">${esc(o.rec.etiqueta)}</p>`;
   for (const f of o.flags) h += `<p class="${f.c==='b'?'bad':'warn'}" style="margin:4px 0"><b>${esc(f.ts||f.t)}</b></p>`;
   if (o.rec.nota) h += `<p class="note">Nota: ${esc(o.rec.nota)}</p>`;
-  h += `<div class="acts"><button class="btn p" data-a="verdia">Ver día</button><button class="btn" data-a="cambiar">Cambiar turno</button><button class="btn" data-a="residencia">Residencia</button></div></div>`;
+  h += `<div class="acts"><button class="btn p" data-a="verdia">Ver día</button><button class="btn" data-a="cambiar">Cambiar turno</button>${o.rec.origen === 'manual' && o.rec.anterior ? '<button class="btn" data-a="deshacer">Deshacer cambio</button>' : ''}<button class="btn" data-a="residencia">Residencia</button></div></div>`;
   el.innerHTML = h;
 }
 
@@ -928,10 +928,23 @@ function hoja(html, onOk) {
   $('#sh-ok').onclick = () => { if (onOk() !== false) { cerrar(); Store.guardar(); render(); } };
   const f = $('#sh-in input, #sh-in select'); if (f) setTimeout(() => f.focus(), 50);
 }
+/* deshacer: el día vuelve a como estaba antes del primer cambio a mano; si hay un asigna posterior para ese día, se aplica */
+function deshacerManual(f) {
+  const r = S.dias[f]; if (!r || r.origen !== 'manual' || !r.anterior) return;
+  const ant = r.anterior, nuevo = { ...r };
+  for (const k of ['codigo', 'override', 'difiere', 'origen', 'etiqueta', 'origenDetalle', 'milOrig']) { if (ant[k] === undefined || ant[k] === null || ant[k] === '') delete nuevo[k]; else nuevo[k] = ant[k]; }
+  delete nuevo.anterior;
+  if (!nuevo.codigo && !nuevo.origen) delete S.dias[f]; else S.dias[f] = nuevo;
+  const yo = typeof normNom === 'function' ? normNom(S.perfil.nombre) : '';
+  const fila = yo && ((S.residencia || {})[f] || []).find(([, n]) => normNom(n) === yo);
+  if (fila && fila[0] !== (S.dias[f] || {}).codigo) aplicarAsigna({ [f]: { fecha: f, clave: fila[0] } }, new Set([f]), 'el semanal');
+  S.cambios.push({ fecha: f, de: r.codigo, a: (S.dias[f] || {}).codigo || '', motivo: 'Deshecho', ts: Date.now() });
+  Store.guardar(); render();
+}
 function setCodigo(fecha, codigo, motivo, quien, extra = {}) {
   const r = S.dias[fecha] = { ...(S.dias[fecha] || {}) };
   const antes = r.codigo || '';
-  r.anterior = { codigo: r.codigo, override: r.override, difiere: r.difiere, origen: r.origen, etiqueta: r.etiqueta };
+  if (r.origen !== 'manual' || !r.anterior) r.anterior = { codigo: r.codigo, override: r.override, difiere: r.difiere, origen: r.origen, etiqueta: r.etiqueta, origenDetalle: r.origenDetalle, milOrig: r.milOrig };
   r.codigo = codigo; r.origen = 'manual'; r.override = null; r.difiere = false; r.etiqueta = extra.etiqueta || '';
   Object.assign(r, extra.campos || {});
   S.cambios.push({ fecha, de: antes, a: codigo, motivo, quien: quien || '', ts: Date.now() });
@@ -1267,7 +1280,7 @@ document.addEventListener('click', async e => {
   if (a === 'nota') dlgNota();
   if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
-  if (a === 'deshacer') { const r = S.dias[sel]; S.dias[sel] = { ...r, ...r.anterior, anterior: null }; S.cambios.push({ fecha: sel, de: r.codigo, a: r.anterior.codigo || '', motivo: 'Deshecho', ts: Date.now() }); Store.guardar(); render(); }
+  if (a === 'deshacer') deshacerManual(sel);
   if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
