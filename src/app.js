@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.43';
+const VERSION = '2.44';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -241,7 +241,7 @@ function renderCal() {
     const f = `${mes.y}-${pad(mes.m+1)}-${pad(d)}`, o = resolver(f);
     let code = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : ({DESC:'Desc.',DD:'DD',VA:'VA',JT:'JT',VACIO:''}[o.tipo] ?? o.codigo);
     let sub = horasTxt(o);
-    if (o.mil && o.milEstado === 'librado') { sub = o.mil; code = 'Libr.'; }
+    if (o.mil && o.milEstado === 'librado') sub = 'librado';
     if (o.mil && o.milEstado === 'pendiente') sub = o.tarea ? o.tarea.pres+'\n¿?' : '';
     if (o.mil && o.milEstado === 'trabajado') sub = o.tarea ? o.tarea.pres+'\nreserva' : '';
     let bar = '';
@@ -411,7 +411,7 @@ function renderRes() {
     <div class="prog"><i style="width:${Math.min(100,s.trab/215*100)}%"></i></div>
     <p class="note">Hay datos cargados de ${s.meses} mes${s.meses===1?'':'es'} de ${y}. Hasta hoy: <b>${s.trabHoy}</b>. ${deb ? `<b class="okc">Te deben ${deb} día${deb>1?'s':''}</b> por pasar de 215.` : `Faltan ${215 - s.trab} para llegar a 215 con lo que hay cargado.`}</p></div>`;
   h += `<div class="stats">
-    <div class="card"><label class="note">Reservas 7mil/8mil</label><div class="big">${s.milTot}</div><p class="note">librados <b>${s.milLib}</b> · pinchados <b>${s.milPin}</b> · reserva hecha <b>${s.milTrab}</b> · pendientes <b>${s.milPend}</b></p></div>
+    <div class="card"><label class="note">7mil/8mil librados</label><div class="big">${s.milLib}</div><p class="note">grafiados <b>${s.milTot}</b> · pinchados <b>${s.milPin}</b> · reserva hecha <b>${s.milTrab}</b> · pendientes <b>${s.milPend}</b></p></div>
     <div class="card"><label class="note">DD pinchados</label><div class="big">${s.ddPin}<span style="font-size:.45em;color:var(--mute)"> / 4</span></div><p class="note">de ${s.ddTot} descansos detraíbles</p></div>
     <div class="card"><label class="note">Licencias LZ gastadas</label><div class="big">${s.lz}<span style="font-size:.45em;color:var(--mute)"> / 6</span></div><p class="note">quedan <b>${Math.max(0,6-s.lz)}</b>${s.lza?` · LZA del año pasado: <b>${s.lza}</b>`:''}</p></div>
     <div class="card"><label class="note">Descanso compensatorio</label><div class="big">${s.dc+s.dca}</div><p class="note">DC <b>${s.dc}</b> · DCA (del año pasado) <b>${s.dca}</b></p></div>
