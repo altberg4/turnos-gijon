@@ -1,0 +1,21 @@
+import json, os
+s=open('src/shell.html').read()
+g=open('grafico.slim.json').read().replace('<','\\u003c')
+app=open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*SEMANAL*/',open('src/semanal.js').read())
+s=s.replace('/*CSS*/',open('src/app.css').read()).replace('/*GRAFICO*/',g).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
+open('index.html','w').write(s)
+# versión independiente (sin Claude) para compañeros
+head='''<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Turnos">
+<meta name="theme-color" content="#3b1533">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>window.__SOLO=true;if(!window.claude)window.claude={use:async()=>null};if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</head>'''
+solo=s.replace('</head>',head,1).replace('<title>Mis turnos Gijón</title>','<title>Turnos Gijón</title>')
+os.makedirs('solo',exist_ok=True)
+open('solo/index.html','w').write(solo)
+json.dump({"name":"Turnos Gijón","short_name":"Turnos","start_url":"./","display":"standalone","background_color":"#141015","theme_color":"#3b1533","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]},open('solo/manifest.json','w'),ensure_ascii=False)
+print(len(s),len(solo))
