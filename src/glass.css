@@ -27,3 +27,10 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 #v-res>.card:first-child .prog{background:rgba(255,255,255,.16)}
 #v-res>.card:first-child .prog i{background:var(--acc)}
 #v-res>.stats+.card{margin-top:12px}
+/* cambiado a mano: amarillo más suave */
+:root{--man:light-dark(#d9b85a,#b8994a)}
+.manp{background:color-mix(in srgb,var(--acc) 18%,var(--card));color:var(--ink);border:1px solid color-mix(in srgb,var(--man) 55%,transparent)}
+.chip.man{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--man) 55%,transparent)}
+.d.man,.d.t-MIL.man{border-color:var(--man)}
+.d.man::after{border-color:transparent var(--man) transparent transparent}
+.leg .manl{border-color:var(--man)!important}.leg .manl::after{border-color:transparent var(--man) transparent transparent}
