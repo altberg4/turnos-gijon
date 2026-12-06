@@ -2,8 +2,12 @@ import json, os
 s=open('src/shell.html').read()
 g=open('grafico.slim.json').read().replace('<','\\u003c')
 app=open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*SEMANAL*/',open('src/semanal.js').read())
-s=s.replace('/*CSS*/',open('src/app.css').read()).replace('/*GRAFICO*/',g).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
-open('index.html','w').write(s)
+tpl=s.replace('/*GRAFICO*/',g).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
+css=open('src/app.css').read()
+# Liquid Glass: de momento solo en la versión de Claude (Alvaro)
+glass=open('src/glass.css').read() if os.path.exists('src/glass.css') else ''
+open('index.html','w').write(tpl.replace('/*CSS*/',css+'\n'+glass,1))
+s=tpl.replace('/*CSS*/',css,1)
 # versión independiente (sin Claude) para compañeros
 head='''<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">

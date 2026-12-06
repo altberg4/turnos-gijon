@@ -1,0 +1,29 @@
+/* ===== Liquid Glass (capa sobre el diseño actual) ===== */
+:root{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
+--glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
+--gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
+:root[data-tema=pastel]{--glass:rgba(255,255,255,.6);--glass2:rgba(255,255,255,.45);--glassb:rgba(255,255,255,.85);--hi:rgba(255,255,255,.95);--gsh:0 8px 24px rgba(60,40,90,.10);--topg:rgba(201,185,223,.72)}
+.top{background:var(--topg);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:inset 0 -1px 0 rgba(255,255,255,.06),0 6px 20px rgba(0,0,0,.18)}
+.ib{border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);border-radius:999px}
+.card{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi),var(--gsh);border-radius:22px}
+.kpi{background:var(--glass2);border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi);border-radius:16px}
+.btn{border-radius:999px;border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi)}
+.btn.p{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px rgba(59,18,53,.3)}
+.sheet{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.sheet .in{background:light-dark(rgba(255,255,255,.84),rgba(33,26,32,.88));-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border:1px solid var(--glassb);border-bottom:0;box-shadow:inset 0 1px 0 var(--hi);border-radius:26px 26px 0 0}
+:root[data-tema=pastel] .sheet .in{background:rgba(255,255,255,.86)}
+/* pestañas: cápsula de cristal flotante */
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.tabs{left:max(4vw,14px);right:max(4vw,14px);bottom:max(14px,env(safe-area-inset-bottom));max-width:480px;margin:0 auto;border-radius:999px;padding:5px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi),var(--gsh)}
+.tabs button{min-height:56px;border-radius:999px;font-size:12px}
+.tabs button.on{background:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.13));box-shadow:inset 0 1px 0 var(--hi),0 2px 8px rgba(0,0,0,.12)}
+/* resumen al estilo Andén, con cristal */
+.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stats .card{margin:0;display:flex;flex-direction:column;padding:14px}
+#v-res>.card:first-child{background:color-mix(in srgb,var(--feat) 88%,transparent);color:#fff;border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 30px rgba(59,18,53,.3);padding:20px 18px}
+#v-res>.card:first-child .note,#v-res>.card:first-child label{color:rgba(255,255,255,.72)}
+#v-res>.card:first-child b{color:#fff}
+#v-res>.card:first-child .big{font-size:clamp(76px,25vw,108px);line-height:.95;margin:8px 0 4px}
+#v-res>.card:first-child .prog{background:rgba(255,255,255,.16)}
+#v-res>.card:first-child .prog i{background:var(--acc)}
+#v-res>.stats+.card{margin-top:12px}
