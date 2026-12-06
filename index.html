@@ -205,6 +205,10 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 --desc:#d6e8dc;--dd:#dfead5;--va:#f3e3ad;--jt:#e0dce5;--mil:#e9ddf0}
 :root[data-tema=pastel][data-p2] .fr-M{background:#f6dc8e;color:#4a3608}:root[data-tema=pastel][data-p2] .fr-I{background:#f3bd91;color:#4d2608}:root[data-tema=pastel][data-p2] .fr-T{background:#aeb4ea;color:#1f2563}
 
+/* sin barra de desplazamiento visible */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -528,7 +532,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.41';
+const VERSION = '2.42';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
