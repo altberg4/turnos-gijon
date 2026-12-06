@@ -195,6 +195,9 @@ input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;displa
 input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .hrow{display:flex;gap:8px;align-items:center}.hrow input{flex:1 1 auto;width:auto}.hrow .btn{flex:none;margin:0;min-height:44px}
 
+.btn.rojo{background:var(--bad);color:#fff;border-color:var(--bad)}
+.ver{text-align:center;margin:4px 0 0}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -518,6 +521,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
+const VERSION = '2.38';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -952,6 +956,7 @@ function renderDat() {
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
   h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button></div>`;
   h += `<div class="card"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}</p><div class="acts"><button class="btn" data-a="copiar">Copiar datos</button><button class="btn" data-a="pegar">Pegar datos</button><button class="btn" data-a="borrar">Borrar mis días</button></div></div>`;
+  h += `<p class="note ver">Versión ${VERSION}${SOLO ? ' · para compañeros' : ' · en Claude'}</p>`;
   $('#v-dat').innerHTML = h;
   renderExport();
 }
@@ -1209,7 +1214,7 @@ async function importarAsigna(file) {
     const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y un número de teléfono de 6 cifras. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
 Busca SOLO la fila de: nombre "${S.perfil.nombre}" (el orden de nombre y apellidos puede variar).
 Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío.
-Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya): [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","telefono":"926174"}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
+Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya): [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","telefono":"912345"}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
     try {
       const res = await sample.json(prompt, { images: lote, modelTier: 'complex' });
       (res.fechas || []).forEach(f => fechasVistas.add(f));
@@ -1401,7 +1406,7 @@ document.addEventListener('click', async e => {
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
   if (a === 'copiar') { try { await navigator.clipboard.writeText(JSON.stringify({ perfil: S.perfil, dias: S.dias, cambios: S.cambios })); t.textContent = 'Copiado'; } catch { t.textContent = 'No se pudo copiar'; } }
   if (a === 'pegar') hoja('<h3>Pegar datos</h3><label class="f" for="pg">Pega aquí una copia de tus datos</label><textarea id="pg"></textarea><p class="note" id="pgi"></p>', () => { try { const d = JSON.parse($('#pg').value); if (!d.dias) throw 0; S.perfil = d.perfil || S.perfil; S.dias = d.dias; S.cambios = d.cambios || []; } catch { $('#pgi').innerHTML = '<span class="bad">No es una copia válida.</span>'; return false; } });
-  if (a === 'borrar') hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan.</p>', () => { S.dias = {}; S.cambios = []; });
+  if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. No se puede deshacer.</p>', () => { S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
 });
 $('#prev').onclick = () => nav(-1); $('#next').onclick = () => nav(1);
 function nav(d) {
