@@ -63,7 +63,7 @@ main{max-width:720px;margin:0 auto;padding:12px max(3vw,10px)}
 .d.t-MIL{border:2px solid var(--brand2)}
 .d .flag{position:absolute;bottom:6px;right:4px;font:700 11px Barlow;color:var(--warn)}
 .d .flag.b{color:var(--bad)}
-.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute);margin:10px 2px}
+.leg{display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--mute);margin:10px 2px}.leg>div{display:flex;flex-wrap:wrap;gap:6px 14px}
 .leg span{display:inline-flex;align-items:center;gap:5px}.leg b{width:14px;height:14px;border-radius:4px;border:1px solid var(--line);display:inline-block}
 /* día */
 .dhead{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
@@ -220,11 +220,11 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
     <div class="cal" id="cal"></div>
     <div id="previa"></div>
     <div class="leg">
-      <span><b style="background:var(--la)"></b>GB–LA</span><span><b style="background:var(--ov)"></b>GB–OV</span><span><b style="background:var(--cu)"></b>GB–CU</span>
-      <span><b style="background:repeating-linear-gradient(135deg,var(--card) 0 4px,var(--mil) 4px 6px)"></b>SC</span>
-      <span><b style="border:2px solid var(--brand2)"></b>7mil/8mil</span>
-      <span><b style="background:var(--desc)"></b>Descanso</span><span><b style="background:var(--dd);border:1px dashed var(--ok)"></b>DD</span>
-      <span><b style="background:var(--va)"></b>VA</span><span><i class="fr fr-M">M</i>mañana</span><span><i class="fr fr-I">I</i>intermedio</span><span><i class="fr fr-T">T</i>tarde</span><span><b class="fdot"></b>festivo</span><span><b class="fdot" style="background:var(--brand2)!important"></b>hoy</span><span><b class="manl"></b>cambiado a mano</span><span>≠ distinto del gráfico</span><span>z descanso &lt;14 h</span><span>! aviso</span>
+      <div><span><b style="background:var(--la)"></b>GB–LA</span><span><b style="background:var(--ov)"></b>GB–OV</span><span><b style="background:var(--cu)"></b>GB–CU</span></div>
+      <div><span><b style="background:repeating-linear-gradient(135deg,var(--card) 0 4px,var(--mil) 4px 6px)"></b>SC</span><span><b style="border:2px solid var(--brand2)"></b>7mil/8mil</span><span><b style="background:var(--desc)"></b>Descanso</span><span><b style="background:var(--dd);border:1px dashed var(--ok)"></b>DD</span><span><b style="background:var(--va)"></b>VA</span></div>
+      <div><span><i class="fr fr-M">M</i>Mañana</span><span><i class="fr fr-I">I</i>Intermedio</span><span><i class="fr fr-T">T</i>Tarde</span></div>
+      <div><span><b class="fdot"></b>Festivo</span><span><b class="fdot" style="background:var(--brand2)!important"></b>Hoy</span><span><b class="manl"></b>Cambiado a mano</span></div>
+      <div><span>≠ Distinto del gráfico</span><span>z Descanso &lt;14 h</span><span>! Aviso</span></div>
     </div>
     <p class="note" id="modo">Cargando…</p>
   </section>
