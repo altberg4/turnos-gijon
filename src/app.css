@@ -186,3 +186,10 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 
 .btn.rojo{background:var(--bad);color:#fff;border-color:var(--bad)}
 .ver{text-align:center;margin:4px 0 0}
+
+/* modo claro v2 (en prueba en la versión de Claude): menos blanco, más contraste */
+:root[data-tema=pastel][data-p2]{
+--bg:#e6e1ec;--card:#f4f1f6;--ink:#241d2e;--mute:#5a5266;--line:#cfc6d9;--brand:#c9b9df;--brand2:#6a52a0;--acc:#efc95e;--onbrand:#231a38;--ibg:rgba(35,26,56,.10);
+--la:#d0565e;--ov:#4c6fc0;--cu:#4aa3d3;--ok:#3a8459;--warn:#9c5b17;--bad:#b23a42;
+--desc:#d6e8dc;--dd:#dfead5;--va:#f3e3ad;--jt:#e0dce5;--mil:#e9ddf0}
+:root[data-tema=pastel][data-p2] .fr-M{background:#f6dc8e;color:#4a3608}:root[data-tema=pastel][data-p2] .fr-I{background:#f3bd91;color:#4d2608}:root[data-tema=pastel][data-p2] .fr-T{background:#aeb4ea;color:#1f2563}
