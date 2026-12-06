@@ -532,7 +532,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.45';
+const VERSION = '2.46';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -747,7 +747,7 @@ function renderCal() {
   for (let i = 0; i < off; i++) h += '<div class="d out"></div>';
   for (let d = 1; d <= n; d++) {
     const f = `${mes.y}-${pad(mes.m+1)}-${pad(d)}`, o = resolver(f);
-    let code = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : ({DESC:'Desc.',DD:'DD',VA:'VA',JT:'JT',VACIO:''}[o.tipo] ?? o.codigo);
+    let code = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : ({DESC:'D',DD:'DD',VA:'VA',JT:'JT',VACIO:''}[o.tipo] ?? o.codigo);
     let sub = horasTxt(o);
     if (o.mil && o.milEstado === 'librado') sub = 'librado';
     if (o.mil && o.milEstado === 'pendiente') sub = o.tarea ? o.tarea.pres+'\n¿?' : '';
