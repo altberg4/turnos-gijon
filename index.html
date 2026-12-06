@@ -209,6 +209,46 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 ::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
 
+/* interruptor tipo iOS (Apariencia > Transparencia) */
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-weight:600}
+.sw{position:relative;width:52px;height:32px;border-radius:999px;border:0;background:var(--line);padding:0;flex:none;transition:background .2s}
+.sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.sw.on{background:var(--ok)}
+.sw.on i{transform:translateX(20px)}
+
+:root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
+--glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
+--gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
+:root[data-glass][data-tema=pastel]{--glass:rgba(255,255,255,.6);--glass2:rgba(255,255,255,.45);--glassb:rgba(255,255,255,.85);--hi:rgba(255,255,255,.95);--gsh:0 8px 24px rgba(60,40,90,.10);--topg:rgba(201,185,223,.72)}
+html[data-glass] .top{background:var(--topg);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:inset 0 -1px 0 rgba(255,255,255,.06),0 6px 20px rgba(0,0,0,.18)}
+html[data-glass] .ib{border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);border-radius:999px}
+html[data-glass] .card{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi),var(--gsh);border-radius:22px}
+html[data-glass] .kpi{background:var(--glass2);border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi);border-radius:16px}
+html[data-glass] .btn{border-radius:999px;border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi)}
+html[data-glass] .btn.p{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px rgba(59,18,53,.3)}
+html[data-glass] .sheet{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+html[data-glass] .sheet .in{background:light-dark(rgba(255,255,255,.84),rgba(33,26,32,.88));-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border:1px solid var(--glassb);border-bottom:0;box-shadow:inset 0 1px 0 var(--hi);border-radius:26px 26px 0 0}
+:root[data-glass][data-tema=pastel] .sheet .in{background:rgba(255,255,255,.86)}
+html[data-glass] body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+html[data-glass] .tabs{left:max(4vw,14px);right:max(4vw,14px);bottom:max(14px,env(safe-area-inset-bottom));max-width:480px;margin:0 auto;border-radius:999px;padding:5px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--glassb);box-shadow:inset 0 1px 0 var(--hi),var(--gsh)}
+html[data-glass] .tabs button{min-height:56px;border-radius:999px;font-size:12px}
+html[data-glass] .tabs button.on{background:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.13));box-shadow:inset 0 1px 0 var(--hi),0 2px 8px rgba(0,0,0,.12)}
+html[data-glass] .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html[data-glass] .stats .card{margin:0;display:flex;flex-direction:column;padding:14px}
+html[data-glass] #v-res>.card:first-child{background:color-mix(in srgb,var(--feat) 88%,transparent);color:#fff;border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 30px rgba(59,18,53,.3);padding:20px 18px}
+html[data-glass] #v-res>.card:first-child .note,html[data-glass] #v-res>.card:first-child label{color:rgba(255,255,255,.72)}
+html[data-glass] #v-res>.card:first-child b{color:#fff}
+html[data-glass] #v-res>.card:first-child .big{font-size:clamp(76px,25vw,108px);line-height:.95;margin:8px 0 4px}
+html[data-glass] #v-res>.card:first-child .prog{background:rgba(255,255,255,.16)}
+html[data-glass] #v-res>.card:first-child .prog i{background:var(--acc)}
+html[data-glass] #v-res>.stats+.card{margin-top:12px}
+:root[data-glass]{--man:light-dark(#d9b85a,#b8994a)}
+html[data-glass] .manp{background:color-mix(in srgb,var(--acc) 18%,var(--card));color:var(--ink);border:1px solid color-mix(in srgb,var(--man) 55%,transparent)}
+html[data-glass] .chip.man{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--man) 55%,transparent)}
+html[data-glass] .d.man,html[data-glass] .d.t-MIL.man{border-color:var(--man)}
+html[data-glass] .d.man::after{border-color:transparent var(--man) transparent transparent}
+html[data-glass] .leg .manl{border-color:var(--man)!important}
+html[data-glass] .leg .manl::after{border-color:transparent var(--man) transparent transparent}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -532,7 +572,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.46';
+const VERSION = '2.49';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -968,7 +1008,7 @@ function renderDat() {
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += renderContactos();
-  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button></div>`;
+  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button><div class="swrow"><span>Transparencia</span><button class="sw ${S.perfil.cristal === false ? '' : 'on'}" data-a="cristal" role="switch" aria-checked="${S.perfil.cristal === false ? 'false' : 'true'}" aria-label="Transparencia"><i></i></button></div></div>`;
   h += `<div class="card" id="exp"></div>`;
   h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
@@ -1149,7 +1189,7 @@ async function cargarCopia(file) {
     S.perfil = { ...S.perfil, ...(d.perfil || {}) }; S.dias = d.dias; S.cambios = d.cambios || [];
     if (d.contactos) S.contactos = d.contactos; if (d.residencia) S.residencia = d.residencia; if (d.semanalesVistos) S.semanalesVistos = d.semanalesVistos;
     const vig = new Set((S.graficos || []).map(g => g.vigor)); let ng = 0; for (const g of d.graficos || []) if (g && g.vigor && g.tareas && !vig.has(g.vigor)) { S.graficos.push(g); ng++; } if (ng) Store.guardar(['graficos']);
-    if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema);
+    if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal);
   });
   const ok = $('#sh-ok'); if (ok) ok.textContent = 'Cargar copia';
 }
@@ -1448,6 +1488,7 @@ document.addEventListener('click', async e => {
   if (a === 'cambiar') dlgCambiar();
   if (a === 'residencia') dlgResidencia();
   if (a === 'consulta') dlgConsulta($('#qcl').value, $('#qfe').value || sel);
+  if (a === 'cristal') { S.perfil = { ...S.perfil, cristal: S.perfil.cristal === false }; aplicarCristal(S.perfil.cristal); Store.guardar(); render(); }
   if (a === 'tema') { S.perfil = { ...S.perfil, tema: S.perfil.tema === 'pastel' ? '' : 'pastel' }; aplicarTema(S.perfil.tema); Store.guardar(); render(); }
   if (a === 'finreal') dlgFinReal();
   if (a === 'iniciocond') dlgInicioCond();
@@ -1718,14 +1759,18 @@ document.addEventListener('change', e => {
 });
 
 window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
+function aplicarCristal(on) {
+  if (on === false) delete document.documentElement.dataset.glass; else document.documentElement.dataset.glass = '1';
+  try { localStorage.setItem('turnos-cristal', on === false ? '0' : '1'); } catch {}
+}
 function aplicarTema(t) {
   if (t === 'pastel') document.documentElement.dataset.tema = 'pastel'; else delete document.documentElement.dataset.tema;
   if (t === 'pastel') document.documentElement.dataset.p2 = '1'; else delete document.documentElement.dataset.p2;
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? '#c9b9df' : '#3b1235';
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
-try { aplicarTema(localStorage.getItem('turnos-tema') || ''); } catch {}
-Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (SOLO && S.perfil.grupo) recibirSemanal(true); });
+try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); } catch {}
+Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); if (SOLO && S.perfil.grupo) recibirSemanal(true); });
 }
 
 </script>
