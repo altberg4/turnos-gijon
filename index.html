@@ -188,6 +188,9 @@ textarea{min-height:70px}
 .tema span{display:inline-flex;align-items:center;justify-content:center;width:44px;height:36px;border-radius:999px;color:var(--mute);pointer-events:none}
 .tema span.on{background:var(--brand);color:var(--onbrand)}
 
+.cons{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.consulta>.card{border:0;padding:0;margin:0;background:none}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -783,13 +786,14 @@ function timeline(t, an) {
 }
 function meter(v, max) { const p = Math.min(100, v/max*100); return `<div class="meter"><i class="${v>max?'b':p>90?'w':''}" style="width:${p}%"></i></div>`; }
 
-function renderDia() {
+function renderDia() { $('#v-dia').innerHTML = htmlDia(false); marcarAhora(); }
+function htmlDia(consulta) {
   const o = resolver(sel), r = o.rec, t = o.tarea, an = o.an;
   const g = graficoPara(sel);
   let chips = `<span class="chip">${esc(TIPO_TXT[o.tipo]||o.tipo)}</span>`;
   if (o.festivo) chips += ` <span class="chip fe">Festivo: ${esc(o.festivo)}</span>`;
   if (o.franja) chips += ` <span class="chip">${FRANJA[o.franja]}</span>`;
-  if (r.origen) chips += ` <span class="chip ${r.origen==='manual'?'man':''}">${esc({mensual:'Del mensual',asigna:'Del asigna',historico:'Cargado de la app anterior',manual:'Cambiado a mano'+(r.anterior&&r.anterior.codigo?' (antes '+r.anterior.codigo+')':'')}[r.origen]||r.origen)}</span>`;
+  if (r.origen && !consulta) chips += ` <span class="chip ${r.origen==='manual'?'man':''}">${esc({mensual:'Del mensual',asigna:'Del asigna',historico:'Cargado de la app anterior',manual:'Cambiado a mano'+(r.anterior&&r.anterior.codigo?' (antes '+r.anterior.codigo+')':'')}[r.origen]||r.origen)}</span>`;
   if (o.mil) chips += ` <span class="chip ${o.milEstado==='librado'?'g':o.milEstado==='pinchado'?'r':'w'}">${esc(o.mil)} ${esc(o.milEstado)}${o.milAuto?' (automático)':''}</span>`;
   if (o.ddPinchado) chips += ` <span class="chip r">DD pinchado</span>`;
   let h = `<div class="card"><div class="dhead"><h2>${esc(o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo]||'Sin datos'))}</h2><div>${chips}</div></div>`;
@@ -823,6 +827,7 @@ function renderDia() {
     });
     h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
+  if (consulta) return h + '</div>';
   h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
   if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) { const tt = t; if (tt.segs.some(s => s.tipo === 'T')) h += `<button class="btn" data-a="iniciocond">Hora de inicio de conducción</button>`; h += `<button class="btn" data-a="finreal">Hora de fin de turno</button>`; }
   if (o.mil && o.tipo === 'MIL') h += `<button class="btn ${o.milEstado==='librado'?'':'a'}" data-a="librado">Marcar librado</button><button class="btn" data-a="trabajado">Hice la reserva</button>${r.milEstado?'<button class="btn" data-a="milauto">Volver a automático</button>':''}`;
@@ -832,8 +837,31 @@ function renderDia() {
   const hist = S.cambios.filter(c => c.fecha === sel);
   if (hist.length) h += '<p class="note"><b>Cambios:</b><br>' + hist.map(c => `${esc(c.de||'—')} → ${esc(c.a)} · ${esc(c.motivo)}${c.quien?' ('+esc(c.quien)+')':''} · ${esc(new Date(c.ts).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}))}`).join('<br>') + '</p>';
   h += '</div>';
-  $('#v-dia').innerHTML = h;
-  marcarAhora();
+  return h;
+}
+/* consultar una clave sin cambiar nada: se simula ese día con esa clave y se deshace */
+function dlgConsulta(clave, fecha) {
+  let c = String(clave || '').trim().toUpperCase();
+  if (/^\d{3}$/.test(c)) c = '3' + c;
+  if (!/^\d{4}$/.test(c)) { log('Pon una clave de 3 o 4 cifras.'); return; }
+  const f = fecha || sel, guardado = S.dias[f], selAnt = sel, tengo = resolver(f);
+  const g = graficoPara(f), t = g.tareas[c];
+  S.dias[f] = { codigo: c, origen: 'consulta' }; sel = f; calcDescansos();
+  let h, sigTxt = '';
+  try {
+    h = htmlDia(true);
+    const sig = resolver(addDays(f, 1));
+    if (sig.descanso && sig.descanso.desde === f) sigTxt = `<p class="${sig.descanso.efectivo < DESCANSO_ABS ? 'bad' : 'warn'}"><b>Con lo que tienes el ${esc(fechaCorta(addDays(f, 1)))} (${esc(sig.codigo || '')}): descanso de ${E.dur(sig.descanso.efectivo)}</b></p>`;
+  } finally {
+    if (guardado === undefined) delete S.dias[f]; else S.dias[f] = guardado;
+    sel = selAnt; calcDescansos();
+  }
+  const letra = LETRA[parseISO(f).getDay()];
+  const avisoDia = t && t.dias && !t.dias.includes(letra) ? `<p class="warn">Ojo: la ${esc(c)} es una tarea de ${esc(t.dias)} y el ${esc(fechaCorta(f))} es ${esc(letra)}.</p>` : '';
+  const ahora = tengo.codigo ? `<p class="note">Ese día tienes: <b>${esc(/^\d{4}$/.test(tengo.codigo) ? tengo.codigo : (TIPO_TXT[tengo.tipo] || tengo.codigo))}</b>${tengo.tarea ? ' (' + esc(tengo.tarea.pres) + '–' + esc(tengo.tarea.fin) + ')' : ''}. No se cambia nada.</p>` : '<p class="note">No se cambia nada en tu calendario.</p>';
+  $('#sh-in').innerHTML = `<h3>Clave ${esc(c)} · ${esc(fechaLarga(f).toLowerCase())}</h3>${ahora}${avisoDia}${sigTxt}<div class="consulta">${h}</div><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sheet').classList.add('on');
+  $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
 }
 
 function statsAnio(y) {
@@ -908,6 +936,10 @@ function renderDat() {
     ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
+  h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
+    <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
+    <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
+    <div class="acts"><button class="btn p" data-a="consulta">Ver turno</button></div></div>`;
   h += `<div class="card" id="exp"></div>`;
   h += renderContactos();
   h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
@@ -1274,6 +1306,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.a;
   if (a === 'cambiar') dlgCambiar();
   if (a === 'residencia') dlgResidencia();
+  if (a === 'consulta') dlgConsulta($('#qcl').value, $('#qfe').value || sel);
   if (a === 'tema') { S.perfil = { ...S.perfil, tema: S.perfil.tema === 'pastel' ? '' : 'pastel' }; aplicarTema(S.perfil.tema); Store.guardar(); render(); }
   if (a === 'finreal') dlgFinReal();
   if (a === 'iniciocond') dlgInicioCond();
