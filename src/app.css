@@ -193,3 +193,7 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 --la:#d0565e;--ov:#4c6fc0;--cu:#4aa3d3;--ok:#3a8459;--warn:#9c5b17;--bad:#b23a42;
 --desc:#d6e8dc;--dd:#dfead5;--va:#f3e3ad;--jt:#e0dce5;--mil:#e9ddf0}
 :root[data-tema=pastel][data-p2] .fr-M{background:#f6dc8e;color:#4a3608}:root[data-tema=pastel][data-p2] .fr-I{background:#f3bd91;color:#4d2608}:root[data-tema=pastel][data-p2] .fr-T{background:#aeb4ea;color:#1f2563}
+
+/* sin barra de desplazamiento visible */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
