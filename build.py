@@ -4,10 +4,23 @@ g=open('grafico.slim.json').read().replace('<','\\u003c')
 app=open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*SEMANAL*/',open('src/semanal.js').read())
 tpl=s.replace('/*GRAFICO*/',g).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
 css=open('src/app.css').read()
-# Liquid Glass: de momento solo en la versión de Claude (Alvaro)
-glass=open('src/glass.css').read() if os.path.exists('src/glass.css') else ''
+import re
+def scope(c):
+  # cada regla de glass.css solo vale con html[data-glass] (Apariencia > Transparencia)
+  c=re.sub(r'/\*.*?\*/','',c,flags=re.S); out=[]
+  for blk in c.split('}'):
+    if '{' not in blk: continue
+    sel,body=blk.split('{',1); ss=[]
+    for x in sel.split(','):
+      x=x.strip()
+      if x.startswith(':root'): ss.append(':root[data-glass]'+x[5:])
+      elif x.startswith('body'): ss.append('html[data-glass] '+x)
+      else: ss.append('html[data-glass] '+x)
+    out.append(','.join(ss)+'{'+body+'}')
+  return '\n'.join(out)
+glass=scope(open('src/glass.css').read()) if os.path.exists('src/glass.css') else ''
 open('index.html','w').write(tpl.replace('/*CSS*/',css+'\n'+glass,1))
-s=tpl.replace('/*CSS*/',css,1)
+s=tpl.replace('/*CSS*/',css+'\n'+glass,1)
 # versión independiente (sin Claude) para compañeros
 head='''<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
