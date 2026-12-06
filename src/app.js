@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.40';
+const VERSION = '2.41';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -877,8 +877,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && vi
 window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
 function aplicarTema(t) {
   if (t === 'pastel') document.documentElement.dataset.tema = 'pastel'; else delete document.documentElement.dataset.tema;
-  if (t === 'pastel' && !SOLO) document.documentElement.dataset.p2 = '1'; else delete document.documentElement.dataset.p2;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? (SOLO ? '#e3d9ef' : '#c9b9df') : '#3b1235';
+  if (t === 'pastel') document.documentElement.dataset.p2 = '1'; else delete document.documentElement.dataset.p2;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? '#c9b9df' : '#3b1235';
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
 try { aplicarTema(localStorage.getItem('turnos-tema') || ''); } catch {}
