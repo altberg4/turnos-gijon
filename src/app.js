@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.49';
+const VERSION = '2.50';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -346,7 +346,7 @@ function htmlDia(consulta) {
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
   if (consulta) return h + '</div>';
   h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
-  if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) { const tt = t; if (tt.segs.some(s => s.tipo === 'T')) h += `<button class="btn" data-a="iniciocond">Hora de inicio de conducción</button>`; h += `<button class="btn" data-a="finreal">Hora de fin de turno</button>`; }
+  if (t && !(o.mil && o.milEstado !== 'pinchado' && o.milEstado !== 'trabajado')) { const tt = t; if (tt.segs.some(s => s.tipo === 'T')) h += `<button class="btn" data-a="iniciocond">Hora de inicio de conducción</button>`; h += `<button class="btn" data-a="finreal">Llegada del último tren</button>`; }
   if (o.mil && o.tipo === 'MIL') h += `<button class="btn ${o.milEstado==='librado'?'':'a'}" data-a="librado">Marcar librado</button><button class="btn" data-a="trabajado">Hice la reserva</button>${r.milEstado?'<button class="btn" data-a="milauto">Volver a automático</button>':''}`;
   if (r.origen === 'manual' && r.anterior) h += `<button class="btn" data-a="deshacer">Deshacer cambio</button>`;
   h += `<button class="btn" data-a="nota">${r.nota?'Editar nota':'Añadir nota'}</button></div>`;
@@ -539,14 +539,25 @@ function dlgInicioCond() {
   $('#icq').onclick = () => { $('#ic').value = ''; };
 }
 function dlgFinReal() {
-  const o = resolver(sel);
-  hoja(`<h3>Hora de fin de turno</h3><p class="note">Prevista ${esc(o.tarea.fin)}. La jornada máxima es 7:13; lo que pase se marca como exceso para reclamar.</p>
-    <label class="f" for="fr">Hora real de finalización</label><div class="hrow"><input id="fr" type="time" value="${esc(o.rec.finReal||o.tarea.fin)}"><button class="btn s" id="frq">Quitar</button></div>
-    <label class="f" for="fm">Motivo del retraso</label><input id="fm" type="text" value="${esc(o.rec.motivoRetraso||'')}" autocomplete="off">`, () => {
+  const o = resolver(sel), t = o.tarea, r0 = o.rec;
+  const ult = t.segs[t.segs.length - 1].arr;
+  const dejePrev = ((E.toMin(t.fin) - E.toMin(ult)) + 1440) % 1440; // normalmente 15 min (<<)
+  const dejeIni = r0.deje ?? dejePrev;
+  const llegIni = r0.llegadaReal || (r0.finReal ? E.fmt((E.toMin(r0.finReal) - dejeIni + 1440) % 1440) : ult);
+  hoja(`<h3>Llegada del último tren</h3><p class="note">Llegada prevista ${esc(ult)} · fin previsto ${esc(t.fin)}. El deje se suma solo (${dejePrev} min); si un día es más, cámbialo abajo.</p>
+    <label class="f" for="fr">Hora de llegada del último tren</label><div class="hrow"><input id="fr" type="time" value="${esc(llegIni)}"><button class="btn s" id="frq">Quitar</button></div>
+    <label class="f" for="fd">Deje (minutos)</label><input id="fd" type="text" inputmode="numeric" value="${esc(String(dejeIni))}" autocomplete="off">
+    <p class="note" id="frr"></p>
+    <label class="f" for="fm">Motivo del retraso</label><input id="fm" type="text" value="${esc(r0.motivoRetraso||'')}" autocomplete="off">`, () => {
       const r = S.dias[sel] = { ...(S.dias[sel] || {}) };
-      const v = $('#fr').value; r.finReal = v && v !== o.tarea.fin ? v : null; r.motivoRetraso = $('#fm').value.trim();
+      const v = $('#fr').value, d = Math.max(0, parseInt($('#fd').value, 10) || 0);
+      if (!v) { r.finReal = null; r.llegadaReal = null; r.deje = null; }
+      else { const fin = E.fmt((E.toMin(v) + d) % 1440); r.llegadaReal = v; r.deje = d !== dejePrev ? d : null; r.finReal = fin !== t.fin ? fin : null; if (!r.finReal && !r.deje && v === ult) r.llegadaReal = null; }
+      r.motivoRetraso = $('#fm').value.trim();
     });
-  $('#frq').onclick = () => { $('#fr').value = ''; };
+  const calc = () => { const v = $('#fr').value, d = Math.max(0, parseInt($('#fd').value, 10) || 0); $('#frr').innerHTML = v ? `Fin de turno: <b>${esc(E.fmt((E.toMin(v) + d) % 1440))}</b>` : 'Sin hora: se usa la prevista.'; };
+  $('#fr').oninput = calc; $('#fd').oninput = calc; calc();
+  $('#frq').onclick = () => { $('#fr').value = ''; calc(); };
 }
 function dlgNota() {
   const r = S.dias[sel] || {};
