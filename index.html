@@ -793,7 +793,7 @@ function htmlDia(consulta) {
   let chips = `<span class="chip">${esc(TIPO_TXT[o.tipo]||o.tipo)}</span>`;
   if (o.festivo) chips += ` <span class="chip fe">Festivo: ${esc(o.festivo)}</span>`;
   if (o.franja) chips += ` <span class="chip">${FRANJA[o.franja]}</span>`;
-  if (r.origen && !consulta) chips += ` <span class="chip ${r.origen==='manual'?'man':''}">${esc({mensual:'Del mensual',asigna:'Del asigna',historico:'Cargado de la app anterior',manual:'Cambiado a mano'+(r.anterior&&r.anterior.codigo?' (antes '+r.anterior.codigo+')':'')}[r.origen]||r.origen)}</span>`;
+  if (r.origen && !consulta) chips += ` <span class="chip ${r.origen==='manual'?'man':''}">${esc({mensual:'Del mensual',asigna:'Del asigna',historico:'Cargado de la app anterior',anual:'Del anual',manual:'Cambiado a mano'+(r.anterior&&r.anterior.codigo?' (antes '+r.anterior.codigo+')':'')}[r.origen]||r.origen)}</span>`;
   if (o.mil) chips += ` <span class="chip ${o.milEstado==='librado'?'g':o.milEstado==='pinchado'?'r':'w'}">${esc(o.mil)} ${esc(o.milEstado)}${o.milAuto?' (automático)':''}</span>`;
   if (o.ddPinchado) chips += ` <span class="chip r">DD pinchado</span>`;
   let h = `<div class="card"><div class="dhead"><h2>${esc(o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo]||'Sin datos'))}</h2><div>${chips}</div></div>`;
@@ -931,8 +931,9 @@ function renderDat() {
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
-    <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico.</p>
+    <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Anual: rellena solo los días que aún no tienen nada.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
+    <label class="btn">Anual (PDF)<input type="file" accept="application/pdf" id="f-anu" hidden></label>
     ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
@@ -1089,6 +1090,85 @@ async function importarMensual(file) {
   }
   log(`Listo: ${n} días cargados del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length-1])}. ${dif} distintos del gráfico. ${sal ? sal + ' días no se tocaron porque ya tenían un cambio tuyo o del asigna.' : ''}`);
   const d0 = parseISO(fechas[0]); mes = { y: d0.getFullYear(), m: d0.getMonth() };
+  Store.guardar(); renderDat();
+}
+
+/* ---------- anual ("Desarrollo anual"): solo rellena días sin datos ---------- */
+const MESES_AN = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+function parseAnual(pages) {
+  const items = pages.flatMap(p => p.items).filter(it => it.s && it.s.trim());
+  const txt = items.map(i => i.s).join(' ');
+  const ya = /A[ñn]o\s*:\s*(\d{4})/i.exec(txt); if (!ya) return null;
+  const anio = +ya[1];
+  const nom = /DESARROLLO ANUAL DE:\s*([A-ZÁÉÍÓÚÑ ,.]+?)\s+MATR/i.exec(txt);
+  const ley = k => { const m = new RegExp('Total d[ií]as de ' + k + '\\s*(\\d+)', 'i').exec(txt); return m ? +m[1] : null; };
+  // filas por altura
+  const filas = [];
+  for (const it of items.slice().sort((a, b) => b.y - a.y)) {
+    const f = filas.find(r => Math.abs(r.y - it.y) < 3); if (f) f.it.push(it); else filas.push({ y: it.y, it: [it] });
+  }
+  filas.forEach(r => r.it.sort((a, b) => a.x - b.x));
+  const dias = {}; let y = anio, mesPrev = -1;
+  for (let i = 0; i < filas.length; i++) {
+    const r = filas[i], m = MESES_AN.indexOf(r.it[0].s.trim().toUpperCase());
+    if (m < 0) continue;
+    if (m <= mesPrev) y++; mesPrev = m;
+    // números de día (pueden venir juntos en un trozo)
+    const cols = [];
+    for (const it of r.it.slice(1)) { const ns = it.s.trim().split(/\s+/).filter(x => /^\d\d$/.test(x)); const w = it.w / Math.max(ns.length, 1); ns.forEach((n, k) => cols.push({ d: +n, c: it.x + w * (k + .5) })); }
+    const cod = filas[i + 1]; if (!cod || !cols.length) continue;
+    const toks = [];
+    for (const it of cod.it) { const ts = it.s.replace(/\s+/g, ' ').trim().match(/RMTC|\d{4}|DD|VB|[A-Z]+/g) || []; const w = it.w / Math.max(ts.length, 1); ts.forEach((t, k) => toks.push({ t, c: it.x + w * (k + .5) })); }
+    for (const tk of toks) {
+      let best = null; for (const c of cols) if (!best || Math.abs(c.c - tk.c) < Math.abs(best.c - tk.c)) best = c;
+      if (best) dias[`${y}-${pad(m + 1)}-${pad(best.d)}`] = tk.t;
+    }
+  }
+  return { anio, nombre: nom ? nom[1].trim() : '', dias, leyenda: { trabajo: ley('trabajo'), descanso: ley('descanso'), vacaciones: ley('vacaciones') } };
+}
+// en un ciclo de 3 DD con solo 2, el tercero se pinchó: el de al lado que deja una racha de trabajo más larga (semana de 6)
+function ddPinchadosAnual(dias) {
+  const trab = c => c && !/^(D|DD|VB)$/.test(c);
+  const racha = f => { let n = 0; for (let d = f; trab(dias[d]); d = addDays(d, -1)) n++; for (let d = addDays(f, 1); trab(dias[d]); d = addDays(d, 1)) n++; return n; };
+  const out = [], fs = Object.keys(dias).sort();
+  for (let i = 0; i < fs.length; i++) {
+    const f = fs[i]; if (dias[f] !== 'DD' || dias[addDays(f, -1)] === 'DD') continue;
+    let n = 0; while (dias[addDays(f, n)] === 'DD') n++;
+    if (n !== 2) continue;
+    const a = addDays(f, -1), b = addDays(f, 2), ra = trab(dias[a]) ? racha(a) : 0, rb = trab(dias[b]) ? racha(b) : 0;
+    if (ra !== rb && Math.max(ra, rb) >= 6) out.push(ra > rb ? a : b);
+  }
+  return out;
+}
+async function importarAnual(file) {
+  log('Leyendo anual ' + file.name + '…');
+  const a = parseAnual(await textoPdf(await abrirPdf(file), prog));
+  const fechas = a ? Object.keys(a.dias).sort() : [];
+  if (!fechas.length) { log('No he reconocido el anual (falta "Año :" o los meses).'); return; }
+  if (a.nombre && S.perfil.nombre && normNom(a.nombre) !== normNom(S.perfil.nombre)) log(`Ojo: este anual es de ${a.nombre}, y en tu perfil pone ${S.perfil.nombre}.`);
+  if (a.nombre && !S.perfil.nombre) S.perfil.nombre = a.nombre.toUpperCase();
+  // comprobación con la leyenda (solo el año, sin el enero siguiente)
+  const c = { trabajo: 0, descanso: 0, vacaciones: 0 };
+  for (const f of fechas) if (f.startsWith(String(a.anio))) { const t = a.dias[f]; if (t === 'D' || t === 'DD') c.descanso++; else if (t === 'VB') c.vacaciones++; else c.trabajo++; }
+  const L = a.leyenda, ok = ['trabajo', 'descanso', 'vacaciones'].every(k => L[k] == null || L[k] === c[k]);
+  log(ok ? `Leído bien: ${c.trabajo} días de trabajo, ${c.descanso} de descanso y ${c.vacaciones} de vacaciones, igual que la leyenda.` : `Ojo, no cuadra con la leyenda: leo ${c.trabajo}/${c.descanso}/${c.vacaciones} (trabajo/descanso/vacaciones) y la leyenda dice ${L.trabajo}/${L.descanso}/${L.vacaciones}. Revisa algunos días.`);
+  const pinch = new Set(ddPinchadosAnual(a.dias));
+  let n = 0, sal = 0;
+  for (const f of fechas) {
+    const prev = S.dias[f] || {}, t = a.dias[f];
+    if (prev.codigo && prev.origen !== 'anual') { sal++; continue; }
+    const rec = { ...prev, origen: 'anual', origenDetalle: 'el anual', override: null, difiere: false, etiqueta: '' };
+    delete rec.ddOrig; delete rec.milOrig;
+    if (t === 'D') { rec.codigo = 'LIBR'; rec.etiqueta = 'Descanso'; }
+    else if (t === 'DD') { rec.codigo = 'DD'; rec.ddOrig = true; }
+    else if (t === 'VB') rec.codigo = 'VA';
+    else if (t === 'RMTC') rec.codigo = 'RM';
+    else rec.codigo = t;
+    if (/^[78]\d{3}$/.test(rec.codigo)) rec.milOrig = rec.codigo;
+    if (pinch.has(f)) { rec.ddOrig = true; log(`${fechaCorta(f)}: ${t} es un DD pinchado (al ciclo le falta un DD).`); }
+    S.dias[f] = rec; n++;
+  }
+  log(`Listo: ${n} días cargados del anual ${a.anio}${sal ? `; ${sal} no se tocaron porque ya tenían datos (mensual, asigna o cambio tuyo)` : ''}.`);
   Store.guardar(); renderDat();
 }
 
@@ -1331,7 +1411,7 @@ function nav(d) {
 $('#hoy').onclick = () => { const d = new Date(); mes = { y: d.getFullYear(), m: d.getMonth() }; sel = iso(d); render(); };
 document.addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
-  const fn = { 'f-men': importarMensual, 'f-asg': importarAsigna, 'f-gra': importarGrafico }[e.target.id];
+  const fn = { 'f-anu': importarAnual, 'f-men': importarMensual, 'f-asg': importarAsigna, 'f-gra': importarGrafico }[e.target.id];
   if (fn) { logTxt = ''; $('#log') && ($('#log').textContent = ''); fn(f).catch(err => log('Error: ' + (err && err.message || err))).finally(() => { e.target.value = ''; }); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sheet').classList.remove('on'); if (vista !== 'dat' && !$('#sheet').classList.contains('on') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (e.key === 'ArrowLeft') nav(-1); if (e.key === 'ArrowRight') nav(1); } });
