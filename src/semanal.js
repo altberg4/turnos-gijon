@@ -117,7 +117,7 @@ function _franja(clave, fecha, real) {
 }
 function _miFranja(fecha) {
   const o = resolver(fecha); if (!o.tarea || !(o.tipo === 'TURNO' || o.tipo === 'SC' || o.tipo === 'MIL')) return null;
-  if (o.mil && o.milEstado === 'librado') return null;
+  // un 7mil cuenta con su horario aunque esté librado: si cambias, el otro hereda esas horas
   let i = _hm(o.tarea.pres), f = _hm(o.rec.finReal || o.tarea.fin); if (f <= i) f += 1440;
   return { i, f, c: o.codigo };
 }
