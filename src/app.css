@@ -204,3 +204,21 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 .sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
 .sw.on{background:var(--ok)}
 .sw.on i{transform:translateX(20px)}
+
+/* residencia: viabilidad del cambio */
+:root{--cok:light-dark(#2f8a5a,#5fcf92);--cmer:light-dark(#c08a2c,#e2b45a);--cno:light-dark(#c95a5f,#e07a7f)}
+.resl li[data-k]{cursor:pointer;border-left:4px solid transparent;padding-left:6px}
+.resl li.c-ok{border-left-color:var(--cok)}
+.resl li.c-mer{border-left-color:var(--cmer);background:color-mix(in srgb,var(--cmer) 9%,transparent)}
+.resl li.c-no{border-left-color:var(--cno);background:color-mix(in srgb,var(--cno) 11%,transparent)}
+.resl li.c-no .nm,.resl li.c-no b{opacity:.75}
+.resleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}
+.resleg i:first-child{margin-left:0}
+i.c-ok{background:var(--cok)}i.c-mer{background:var(--cmer)}i.c-no{background:var(--cno)}
+.cmp{font:700 30px "Barlow Condensed";margin-right:8px}
+.cmpt{list-style:none;margin:6px 0;padding:0}
+.cmpt li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);align-items:baseline;font-size:15px}
+.cmpt li b{font:700 16px "Barlow Condensed"}
+.cmpt .hr{font:500 14px "Barlow Condensed";color:var(--mute)}
+.c-txt{font-weight:700;margin:10px 0 0}
+.c-txt.c-ok{color:var(--cok)}.c-txt.c-mer{color:var(--cmer)}.c-txt.c-no{color:var(--cno)}

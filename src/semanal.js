@@ -107,14 +107,71 @@ function horarioClave(clave, fecha) {
   if (m) { const h = +m[1]; return { ini: pad(h) + ':00', fin: pad((h + +m[2]) % 24) + ':00' }; }
   return null;
 }
+/* ---- cambios de turno: descanso con cada compañero ---- */
+function _hm(t) { return E.toMin(t); }
+// horario absoluto (min desde las 00:00 de 'fecha') de una clave o de mi día
+function _franja(clave, fecha, real) {
+  const h = horarioClave(clave, fecha); if (!h) return null;
+  let i = _hm(h.ini), f = _hm(real || h.fin); if (f <= i) f += 1440;
+  return { i, f };
+}
+function _miFranja(fecha) {
+  const o = resolver(fecha); if (!o.tarea || !(o.tipo === 'TURNO' || o.tipo === 'SC' || o.tipo === 'MIL')) return null;
+  if (o.mil && o.milEstado === 'librado') return null;
+  let i = _hm(o.tarea.pres), f = _hm(o.rec.finReal || o.tarea.fin); if (f <= i) f += 1440;
+  return { i, f, c: o.codigo };
+}
+function _filaDe(nombre, fecha) {
+  const n = normNom(nombre), L = (S.residencia || {})[fecha] || [];
+  const x = L.find(([, nm]) => normNom(nm) === n); return x ? x[0] : undefined;
+}
+// descansos de una persona que haría 'clave' el día f, con sus días de antes/después
+function _descansos(fr, ant, sig) {
+  const r = [];
+  if (fr && ant) r.push({ lado: 'antes', min: fr.i + 1440 - ant.f });
+  if (fr && sig) r.push({ lado: 'después', min: sig.i + 1440 - fr.f });
+  return r;
+}
+function _nivel(lst) { const m = Math.min(...lst.map(x => x.min)); return !lst.length ? 'ok' : m < DESCANSO_ABS ? 'no' : m < DESCANSO_MIN ? 'mer' : 'ok'; }
+function evaluarCambio(clave, nombre, fecha) {
+  const mio = _miFranja(fecha);
+  const yo = _descansos(_franja(clave, fecha), _miFranja(addDays(fecha, -1)), _miFranja(addDays(fecha, 1)));
+  const ca = _filaDe(nombre, addDays(fecha, -1)), cs = _filaDe(nombre, addDays(fecha, 1));
+  const fa = ca ? _franja(ca, addDays(fecha, -1)) : null, fs = cs ? _franja(cs, addDays(fecha, 1)) : null;
+  const el = mio ? _descansos(mio, fa, fs) : [];
+  const todos = [...yo, ...el];
+  return { yo, el, nivel: _nivel(todos), sinDatos: ca === undefined && cs === undefined, ca, cs };
+}
 function dlgResidencia() {
   const L = (S.residencia || {})[sel] || [], yo = normNom(S.perfil.nombre);
-  const filas = L.map(([c, n]) => ({ c, n, h: horarioClave(c, sel) }))
+  const filas = L.map(([c, n]) => ({ c, n, h: horarioClave(c, sel), yo: yo && normNom(n) === yo }))
     .sort((a, b) => (a.h ? a.h.ini : '99') < (b.h ? b.h.ini : '99') ? -1 : (a.h ? a.h.ini : '99') > (b.h ? b.h.ini : '99') ? 1 : a.c.localeCompare(b.c));
+  for (const x of filas) if (!x.yo && x.h) x.ev = evaluarCambio(x.c, x.n, sel);
   const body = filas.length
-    ? `<ul class="resl">${filas.map(x => `<li${yo && normNom(x.n) === yo ? ' class="yo"' : ''}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}</span></li>`).join('')}</ul><p class="note">${filas.length} turnos, ordenados por hora de presentación. Sacado del asigna.</p>`
+    ? `<ul class="resl">${filas.map((x, k) => `<li class="${x.yo ? 'yo' : x.ev ? 'c-' + x.ev.nivel : ''}"${x.yo || !x.h ? '' : ` data-k="${k}"`}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}</span></li>`).join('')}</ul>
+      <p class="note resleg"><i class="c-ok"></i>Cambio posible <i class="c-mer"></i>Merma (12–14 h) <i class="c-no"></i>No da 12 h</p>
+      <p class="note">Toca un compañero para ver su turno. Cuenta tu descanso y el suyo, antes y después.</p>`
     : `<p class="note">No hay asigna de este día. Aparece cuando se carga el semanal o el de puente que lo incluye.</p>`;
   $('#sh-in').innerHTML = `<h3>Residencia · ${esc(fechaLarga(sel).toLowerCase())}</h3>${body}<div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
   $('#sheet').classList.add('on');
   $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  $('#sh-in').querySelectorAll('.resl li[data-k]').forEach(li => li.onclick = () => dlgCompa(filas[+li.dataset.k]));
+}
+function dlgCompa(x) {
+  const t = graficoPara(sel).tareas[x.c], ev = x.ev;
+  const tr = t ? t.segs.filter(s => s.tipo === 'T' || s.tipo === 'V').map(s => `<li><b>${s.tipo === 'V' ? 'V ' : ''}${esc(s.tren)}</b><span>${esc(E.ST_NAME[s.orig] || s.orig)} → ${esc(E.ST_NAME[s.dest] || s.dest)}</span><span class="hr">${esc(s.dep)}–${esc(s.arr)}</span></li>`).join('') : '';
+  const sc = t && t.segs.some(s => s.tipo === 'SC');
+  const txt = (l, quien) => l.length ? l.map(d => `<span class="${d.min < DESCANSO_ABS ? 'bad' : d.min < DESCANSO_MIN ? 'warn' : 'okc'}">${E.dur(d.min)} ${d.lado}</span>`).join(' · ') : '<span class="note">sin turno al lado</span>';
+  const mio = resolver(sel);
+  const nivelTxt = { ok: 'Puedes cambiarlo', mer: 'Se puede, con merma', no: 'No da las 12 h' }[ev ? ev.nivel : 'ok'];
+  $('#sh-in').innerHTML = `<h3>${esc(x.c)} · ${esc(x.n)}</h3>
+    <p class="pr"><b class="cmp">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</b>${t ? `<span class="note">jornada ${E.dur(((_hm(t.fin) - _hm(t.pres)) + 1440) % 1440)}</span>` : ''}</p>
+    ${tr ? `<ul class="cmpt">${tr}</ul>` : sc ? '<p class="note">Reserva (SC)</p>' : ''}
+    ${ev ? `<div class="pfs"><div class="pf"><span>Tu descanso con su turno</span><b>${txt(ev.yo)}</b></div>
+      <div class="pf"><span>Su descanso con tu ${esc(mio.codigo || 'día')}</span><b>${ev.sinDatos ? '<span class="note">sin datos de sus días</span>' : txt(ev.el)}</b></div></div>
+      <p class="c-txt c-${ev.nivel}">${nivelTxt}</p>` : ''}
+    <div class="acts"><button class="btn" id="cp-v">Ver turno completo</button><button class="btn" id="cp-b">Volver</button><button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  $('#cp-b').onclick = () => dlgResidencia();
+  $('#cp-v').onclick = () => dlgConsulta(x.c, sel);
 }
