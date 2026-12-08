@@ -590,7 +590,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.52';
+const VERSION = '2.53';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -926,7 +926,9 @@ function htmlDia(consulta) {
 function dlgConsulta(clave, fecha) {
   let c = String(clave || '').trim().toUpperCase();
   if (/^\d{3}$/.test(c)) c = '3' + c;
-  if (!/^\d{4}$/.test(c)) { log('Pon una clave de 3 o 4 cifras.'); return; }
+  const qe = $('#qerr');
+  if (!/^\d{4}$/.test(c)) { if (qe) { qe.textContent = 'Pon una clave de 3 o 4 cifras.'; qe.hidden = false; } return; }
+  if (qe) qe.hidden = true;
   const f = fecha || sel, guardado = S.dias[f], selAnt = sel, tengo = resolver(f);
   const g = graficoPara(f), t = g.tareas[c];
   S.dias[f] = { codigo: c, origen: 'consulta' }; sel = f; calcDescansos();
@@ -1017,6 +1019,7 @@ function renderDat() {
   h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
     <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
     <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
+    <p class="note bad" id="qerr" hidden></p>
     <div class="acts"><button class="btn p" data-a="consulta">Ver turno</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
     <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
