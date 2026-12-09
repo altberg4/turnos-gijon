@@ -593,7 +593,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.54';
+const VERSION = '2.55';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1387,10 +1387,24 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
   Store.guardar(); if (vista === 'dat') renderDat(); else render();
   return n;
 }
-/* pegar un asigna copiado (PDF o capturas) sin pasar por Archivos */
-function asignaPegado(files) {
-  const pdf = files.find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
-  const imgs = files.filter(f => /^image\//.test(f.type));
+/* pegar un asigna copiado (PDF o capturas) sin pasar por Archivos.
+   En iPhone el PDF puede llegar sin tipo o con otro nombre: se mira por los primeros bytes */
+async function tipoReal(f) {
+  try {
+    const u = new Uint8Array(await f.slice(0, 8).arrayBuffer());
+    const h = String.fromCharCode(...u);
+    if (h.startsWith('%PDF')) return 'pdf';
+    if (u[0] === 0x89 && h.slice(1, 4) === 'PNG') return 'img';
+    if (u[0] === 0xFF && u[1] === 0xD8) return 'img';
+    if (h.slice(4, 8) === 'ftyp') return 'img'; // HEIC
+  } catch {}
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')) return 'pdf';
+  if (/^image\/(png|jpe?g|gif|webp)$/.test(f.type)) return 'img';
+  return '';
+}
+async function asignaPegado(files) {
+  let pdf = null; const imgs = [];
+  for (const f of files) { const t = await tipoReal(f); if (t === 'pdf' && !pdf) pdf = f; if (t === 'img') imgs.push(f); }
   if (!pdf && !imgs.length) return false;
   $('#sheet').classList.remove('on');
   logTxt = ''; vista = 'dat'; render();
@@ -1399,30 +1413,31 @@ function asignaPegado(files) {
 }
 function dlgPegar() {
   $('#sh-in').innerHTML = `<h3>Pegar asigna</h3><p class="note">Copia el PDF del asigna (en Correo, WhatsApp o Archivos: mantén pulsado → Copiar) o una o varias capturas. Luego pulsa "Pegar", o mantén pulsado el recuadro y elige Pegar.</p>
-    <div class="pega" id="pz" contenteditable="true" inputmode="none" aria-label="Recuadro para pegar">Mantén pulsado aquí y elige Pegar</div>
+    <div class="pega" id="pz" contenteditable="true" aria-label="Recuadro para pegar">Mantén pulsado aquí y elige Pegar</div>
     <p class="note bad" id="perr" hidden></p>
     <div class="acts"><button class="btn p" id="sh-ok">Pegar</button><button class="btn" id="sh-no">Cancelar</button></div>`;
   $('#sheet').classList.add('on');
-  const err = t => { const e = $('#perr'); e.textContent = t; e.hidden = false; };
-  const nada = 'Lo copiado no es un PDF ni una imagen. Copia el documento entero (no su texto) y vuelve a probar.';
+  const err = (t, vi) => { const e = $('#perr'); e.textContent = t + (vi ? ` (Lo que llegó: ${vi}.)` : ''); e.hidden = false; };
+  const nada = 'No reconozco lo pegado como PDF ni como imagen. Copia el documento entero (no su texto) y vuelve a probar.';
   $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
   const pz = $('#pz');
-  pz.addEventListener('paste', e => {
+  pz.addEventListener('paste', async e => {
     e.preventDefault();
     const dt = e.clipboardData, fs = [...(dt.files || [])];
-    if (!fs.length) for (const it of dt.items || []) if (it.kind === 'file') { const f = it.getAsFile(); if (f) fs.push(f); }
-    if (!asignaPegado(fs)) err(nada);
+    for (const it of dt.items || []) if (it.kind === 'file') { const f = it.getAsFile(); if (f && !fs.some(x => x.size === f.size && x.name === f.name)) fs.push(f); }
+    const vi = [...(dt.types || [])].join(', ') + (fs.length ? ' · archivos: ' + fs.map(f => (f.name || '?') + ' ' + (f.type || 'sin tipo') + ' ' + f.size + ' B').join('; ') : '');
+    if (!await asignaPegado(fs)) err(nada, vi || 'nada');
   });
   pz.addEventListener('beforeinput', e => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
   $('#sh-ok').onclick = async () => {
     if (!navigator.clipboard || !navigator.clipboard.read) { pz.focus(); err('Mantén pulsado el recuadro y elige Pegar.'); return; }
     try {
-      const fs = [];
+      const fs = [], vis = [];
       for (const it of await navigator.clipboard.read()) {
-        const t = it.types.find(x => x === 'application/pdf') || it.types.find(x => /^image\//.test(x));
-        if (t) { const b = await it.getType(t); fs.push(new File([b], t === 'application/pdf' ? 'asigna.pdf' : 'captura', { type: t })); }
+        vis.push(...it.types);
+        for (const t of it.types) if (!/^text\//.test(t)) { const b = await it.getType(t); fs.push(new File([b], /pdf/.test(t) ? 'asigna.pdf' : 'captura', { type: b.type || t })); }
       }
-      if (!asignaPegado(fs)) err(nada);
+      if (!await asignaPegado(fs)) err(nada, vis.join(', ') || 'nada');
     } catch { pz.focus(); err('No me deja leer el portapapeles desde el botón. Mantén pulsado el recuadro y elige Pegar.'); }
   };
 }
