@@ -223,5 +223,3 @@ i.c-ok{background:var(--cok)}i.c-mer{background:var(--cmer)}i.c-no{background:va
 .c-txt{font-weight:700;margin:10px 0 0}
 .c-txt.c-ok{color:var(--cok)}.c-txt.c-mer{color:var(--cmer)}.c-txt.c-no{color:var(--cno)}
 
-.pega{min-height:90px;border:1.5px dashed var(--mute);border-radius:14px;padding:14px;margin:10px 0;color:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center;-webkit-user-select:text;user-select:text;outline:none}
-.pega:focus{border-color:var(--brand2)}
