@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.53';
+const VERSION = '2.54';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -459,7 +459,7 @@ function renderDat() {
     <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
     <label class="btn">Anual (PDF)<input type="file" accept="application/pdf" id="f-anu" hidden></label>
-    ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
+    ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label><button class="btn" data-a="pegar">Pegar asigna</button>`}
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += renderContactos();
@@ -755,9 +755,10 @@ async function importarAsigna(file) {
   if (!S.perfil.nombre) { log('Pon primero tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.'); return; }
   const sample = await claude.use('sample').catch(() => null);
   if (!sample) { log('La lectura de asignas escaneados necesita a Claude y no está disponible aquí. Puedes poner la clave del día a mano con "Cambiar turno".'); return; }
-  const doc = await abrirPdf(file);
-  log(`Asigna de ${doc.numPages} páginas. Preparando imágenes…`);
   const imgs = [];
+  if (Array.isArray(file)) { imgs.push(...file); log(`Asigna pegado: ${imgs.length} imagen${imgs.length > 1 ? 'es' : ''}.`); file = { name: 'asigna pegado' }; }
+  const doc = imgs.length ? { numPages: 0 } : await abrirPdf(file);
+  if (doc.numPages) log(`Asigna de ${doc.numPages} páginas. Preparando imágenes…`);
   for (let i = 1; i <= doc.numPages; i++) {
     const p = await doc.getPage(i), vp = p.getViewport({ scale: 2 });
     const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
@@ -817,6 +818,45 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
   Store.guardar(); if (vista === 'dat') renderDat(); else render();
   return n;
 }
+/* pegar un asigna copiado (PDF o capturas) sin pasar por Archivos */
+function asignaPegado(files) {
+  const pdf = files.find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
+  const imgs = files.filter(f => /^image\//.test(f.type));
+  if (!pdf && !imgs.length) return false;
+  $('#sheet').classList.remove('on');
+  logTxt = ''; vista = 'dat'; render();
+  importarAsigna(pdf || imgs).catch(err => log('Error: ' + (err && err.message || err)));
+  return true;
+}
+function dlgPegar() {
+  $('#sh-in').innerHTML = `<h3>Pegar asigna</h3><p class="note">Copia el PDF del asigna (en Correo, WhatsApp o Archivos: mantén pulsado → Copiar) o una o varias capturas. Luego pulsa "Pegar", o mantén pulsado el recuadro y elige Pegar.</p>
+    <div class="pega" id="pz" contenteditable="true" inputmode="none" aria-label="Recuadro para pegar">Mantén pulsado aquí y elige Pegar</div>
+    <p class="note bad" id="perr" hidden></p>
+    <div class="acts"><button class="btn p" id="sh-ok">Pegar</button><button class="btn" id="sh-no">Cancelar</button></div>`;
+  $('#sheet').classList.add('on');
+  const err = t => { const e = $('#perr'); e.textContent = t; e.hidden = false; };
+  const nada = 'Lo copiado no es un PDF ni una imagen. Copia el documento entero (no su texto) y vuelve a probar.';
+  $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  const pz = $('#pz');
+  pz.addEventListener('paste', e => {
+    e.preventDefault();
+    const dt = e.clipboardData, fs = [...(dt.files || [])];
+    if (!fs.length) for (const it of dt.items || []) if (it.kind === 'file') { const f = it.getAsFile(); if (f) fs.push(f); }
+    if (!asignaPegado(fs)) err(nada);
+  });
+  pz.addEventListener('beforeinput', e => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
+  $('#sh-ok').onclick = async () => {
+    if (!navigator.clipboard || !navigator.clipboard.read) { pz.focus(); err('Mantén pulsado el recuadro y elige Pegar.'); return; }
+    try {
+      const fs = [];
+      for (const it of await navigator.clipboard.read()) {
+        const t = it.types.find(x => x === 'application/pdf') || it.types.find(x => /^image\//.test(x));
+        if (t) { const b = await it.getType(t); fs.push(new File([b], t === 'application/pdf' ? 'asigna.pdf' : 'captura', { type: t })); }
+      }
+      if (!asignaPegado(fs)) err(nada);
+    } catch { pz.focus(); err('No me deja leer el portapapeles desde el botón. Mantén pulsado el recuadro y elige Pegar.'); }
+  };
+}
 /*SEMANAL*/
 
 /* ---------- eventos ---------- */
@@ -833,6 +873,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.a;
   if (a === 'cambiar') dlgCambiar();
   if (a === 'residencia') dlgResidencia();
+  if (a === 'pegar') { dlgPegar(); return; }
   if (a === 'consulta') dlgConsulta($('#qcl').value, $('#qfe').value || sel);
   if (a === 'cristal') { S.perfil = { ...S.perfil, cristal: S.perfil.cristal === false }; aplicarCristal(S.perfil.cristal); Store.guardar(); render(); }
   if (a === 'tema') { S.perfil = { ...S.perfil, tema: S.perfil.tema === 'pastel' ? '' : 'pastel' }; aplicarTema(S.perfil.tema); Store.guardar(); render(); }
