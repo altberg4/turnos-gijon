@@ -523,15 +523,50 @@ const Engine = (() => {
     const a = horasDe(tarea), b = rec.tiempos;
     const cruza = toMin(tarea.fin) < toMin(tarea.pres);
     if (cruza && b.length === a.length - 1 && a.slice(0,-1).join() === b.join()) return false;
-    if (a.join() !== b.join()) return true;
     const trenes = tarea.segs.filter(s => s.tipo==='T'||s.tipo==='V').map(s => s.tren);
     const labs = rec.etiquetas.filter(l => /\d{5}/.test(l));
+    // mismos trenes, misma presentación y mismo fin: es el mismo turno aunque alguna marca de minutos se lea mal
+    // (llegada y salida casi juntas en la misma estación, p. ej. 18|23 en Gijón)
+    const finOk = b[b.length-1] === tarea.fin || (cruza && b[b.length-1] === a[a.length-2]);
+    if (labs.length && labs.length === trenes.length && labs.every((l,i) => trenesCand(l).includes(trenes[i])) && b[0] === tarea.pres && finOk) return false;
+    if (a.join() !== b.join()) return true;
     if (labs.length === trenes.length) return labs.some((l,i) => !trenesCand(l).includes(trenes[i]));
     return false;
   }
   // segmentos a partir del mensual (cuando el día no coincide con el gráfico)
-  function tareaDesdeMensual(rec) {
+  // idx: tren -> tramos del gráfico con ese número (primero los de la propia clave)
+  function indiceTrenes(grafico, clave) {
+    const idx = {}, T = (grafico && grafico.tareas) || {};
+    const add = t => { for (const s of t.segs) if ((s.tipo === 'T' || s.tipo === 'V') && /\d{3,}/.test(s.tren)) (idx[s.tren] = idx[s.tren] || []).push(s); };
+    if (clave && T[clave]) add(T[clave]);
+    for (const k in T) if (k !== clave) add(T[k]);
+    return idx;
+  }
+  function tareaDesdeMensual(rec, idx) {
     if (!rec || rec.tiempos.length < 3) return null;
+    // primero, por los números de tren: el tramo del gráfico con ese número cuyas horas salen en el mensual
+    // trae origen, destino y horas; así no dependemos de cada marca de minutos (las que van casi juntas,
+    // como 18|23 en Gijón, se leen mal)
+    if (idx) {
+      const hay = new Set(rec.tiempos), segs = []; let ok = true;
+      for (const lab of rec.etiquetas) {
+        if (lab === 'AC' || lab === 'SC') { segs.push({ tipo: lab }); continue; }
+        const v = /^V/.test(lab), num = v ? lab.slice(1) : lab;
+        const cands = trenesCand(num).flatMap(n => idx[n] || []);
+        const g = cands.find(c => hay.has(c.dep) && hay.has(c.arr)) || cands.find(c => hay.has(c.dep) || hay.has(c.arr));
+        if (!g) { ok = false; break; }
+        segs.push({ tipo: v ? 'V' : 'T', tren: g.tren, orig: g.orig, dest: g.dest, dep: g.dep, arr: g.arr, nota: '', encender: false });
+      }
+      if (ok && segs.some(s => s.tren)) {
+        for (let i = 0; i < segs.length; i++) if (!segs[i].tren) {
+          const a = segs[i-1], b = segs[i+1], st = a ? a.dest : b ? b.orig : 'GB';
+          segs[i] = { tipo: segs[i].tipo, tren: segs[i].tipo, orig: st, dest: st, dep: a ? a.arr : rec.tiempos[1], arr: b ? b.dep : rec.tiempos[rec.tiempos.length-2], nota: '', encender: false };
+        }
+        const pres = rec.tiempos[0], fin = rec.tiempos[rec.tiempos.length-1];
+        const enOrden = segs.every((s,i) => i === 0 || toMin(s.dep) >= toMin(segs[i-1].arr) - 1 || toMin(s.dep) < 180);
+        if (enOrden) return { pres, fin, segs, origen: 'mensual' };
+      }
+    }
     const T = rec.tiempos.map((t,i)=>({t, x: rec.tx[i]}));
     const pres = T.shift(), fin = T.pop();
     if (T.length % 2) return null;
@@ -559,7 +594,7 @@ const Engine = (() => {
     return 'GB';
   }
 
-  return { ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, horasDe, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
+  return { ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, indiceTrenes, horasDe, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -591,7 +626,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.59';
+const VERSION = '2.60';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1186,7 +1221,7 @@ async function importarMensual(file) {
     if (/^[78]\d{3}$/.test(codigo)) rec.milOrig = codigo;
     const t = graficoPara(f).tareas[codigo];
     if (t && d.segs && E.difiere(t, d.segs)) {
-      const ov = E.tareaDesdeMensual(d.segs);
+      const ov = E.tareaDesdeMensual(d.segs, E.indiceTrenes(graficoPara(f), codigo));
       if (ov) {
         rec.override = ov; rec.difiere = true; dif++;
         const tg = t.segs.map(x=>x.tren).filter(x=>/\d/.test(x)), tm = ov.segs.map(x=>x.tren).filter(x=>/\d/.test(x));
