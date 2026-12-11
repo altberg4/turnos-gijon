@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.59';
+const VERSION = '2.60';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -619,7 +619,7 @@ async function importarMensual(file) {
     if (/^[78]\d{3}$/.test(codigo)) rec.milOrig = codigo;
     const t = graficoPara(f).tareas[codigo];
     if (t && d.segs && E.difiere(t, d.segs)) {
-      const ov = E.tareaDesdeMensual(d.segs);
+      const ov = E.tareaDesdeMensual(d.segs, E.indiceTrenes(graficoPara(f), codigo));
       if (ov) {
         rec.override = ov; rec.difiere = true; dif++;
         const tg = t.segs.map(x=>x.tren).filter(x=>/\d/.test(x)), tm = ov.segs.map(x=>x.tren).filter(x=>/\d/.test(x));
