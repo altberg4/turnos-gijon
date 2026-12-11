@@ -68,6 +68,15 @@ async function publicarSemanal(nombre, fechas, filas) {
   log(`Semanal ${id} guardado para los compañeros (${filas.length} filas). Les llegará en la próxima copia a la web.`);
 }
 
+/* reenviar a los compañeros la Residencia que tengo (con los horarios del asigna) desde hace 3 días */
+async function reenviarSemanal() {
+  const R = S.residencia || {}, C = S.contactos || {}, desde = addDays(iso(new Date()), -3);
+  const fechas = Object.keys(R).filter(f => f >= desde).sort();
+  if (!fechas.length) return log('No hay semanales recientes que reenviar.');
+  const filas = [];
+  for (const f of fechas) for (const [c, n, ov] of R[f]) filas.push({ fecha: f, clave: c, nombre: n, telefono: (C[normNom(n)] || {}).telefono || '', ...(ov ? { ov } : {}) });
+  await publicarSemanal('reenvío', fechas, filas);
+}
 /* teléfonos de compañeros: salen junto al nombre en los asignas */
 function guardarContactos(filas) {
   const C = S.contactos || {};

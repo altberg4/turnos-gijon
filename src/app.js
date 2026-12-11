@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.58';
+const VERSION = '2.59';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -467,7 +467,7 @@ function renderDat() {
     <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
     <label class="btn">Anual (PDF)<input type="file" accept="application/pdf" id="f-anu" hidden></label>
-    ${miRes() !== 'GIJON' ? '' : SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
+    ${!SOLO && Store.puedeCompartir && miRes() === 'GIJON' && Object.keys(S.residencia || {}).length ? '<button class="btn" data-a="reenviar">Reenviar semanal a compañeros</button>' : ''}${miRes() !== 'GIJON' ? '' : SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += renderContactos();
@@ -816,7 +816,10 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
     const rec = { ...prev, codigo: String(fl.clave), origen: 'asigna', origenDetalle: det, override: null, difiere: false };
     if (prev.milOrig && !/^[78]\d{3}$/.test(rec.codigo)) S.cambios.push({ fecha: f, de: prev.milOrig, a: rec.codigo, motivo: 'Pinchado en reserva (asigna)', ts: Date.now() });
     const t = graficoPara(f).tareas[rec.codigo];
-    if (t && Array.isArray(fl.trayectos) && fl.trayectos.length && !fl.trayectos.some(x => /\?/.test(JSON.stringify(x)))) {
+    if (t && fl.ov && fl.ov.pres && Array.isArray(fl.ov.segs)) {
+      const ov = { pres: fl.ov.pres, fin: fl.ov.fin, segs: fl.ov.segs.map(x => ({ nota: '', encender: false, ...x })), origen: 'asigna' };
+      if (E.horasDe(t).join() !== E.horasDe(ov).join()) { rec.override = ov; rec.difiere = true; log(`${f} · ${rec.codigo}: el asigna no coincide con el gráfico; uso el asigna.`); }
+    } else if (t && Array.isArray(fl.trayectos) && fl.trayectos.length && !fl.trayectos.some(x => /\?/.test(JSON.stringify(x)))) {
       const ov = { pres: fl.presentacion, fin: fl.finalizacion, segs: fl.trayectos.map(x => ({ tipo: x.tipo, tren: String(x.tren||'').replace(/^V/,''), orig: x.orig, dest: x.dest, dep: x.salida, arr: x.llegada, nota: '', encender: false })), origen: 'asigna' };
       const a = E.horasDe(t).join(), b = E.horasDe(ov).join();
       if (a !== b) { rec.override = ov; rec.difiere = true; log(`${f} · ${rec.codigo}: el asigna no coincide con el gráfico; uso el asigna.`); }
@@ -859,6 +862,7 @@ document.addEventListener('click', async e => {
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
   if (a === 'deshacer') deshacerManual(sel);
   if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), residencia: $('#pres').value, ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo && miRes() === 'GIJON') setTimeout(() => recibirSemanal(true), 50); calcDescansos(); Store.guardar(); render(); }
+  if (a === 'reenviar') { logTxt = ''; reenviarSemanal().catch(e => log('No se pudo reenviar (' + (e && (e.code || e.message) || 'error') + ').')); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => !(g.vigor === t.dataset.v && resDe(g) === miRes())); Store.guardar(['graficos']); render(); }
   if (a === 'bkdesc') descargarCopia();
