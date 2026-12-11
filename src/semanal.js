@@ -94,14 +94,24 @@ document.addEventListener('input', e => {
 /* residencia: turno de cada compañero por día, sacado de los asignas */
 function guardarResidencia(filas) {
   const R = S.residencia || {}, nuevo = {};
-  for (const fl of filas) if (fl && fl.fecha && fl.clave && fl.nombre) (nuevo[fl.fecha] = nuevo[fl.fecha] || []).push([String(fl.clave), String(fl.nombre)]);
+  for (const fl of filas) if (fl && fl.fecha && fl.clave && fl.nombre) (nuevo[fl.fecha] = nuevo[fl.fecha] || []).push(fl.ov && fl.ov.pres ? [String(fl.clave), String(fl.nombre), fl.ov] : [String(fl.clave), String(fl.nombre)]);
   Object.assign(R, nuevo);
   const lim = addDays(iso(new Date()), -40);
   for (const f of Object.keys(R)) if (f < lim) delete R[f];
   S.residencia = R;
 }
+/* el asigna manda: si trae el horario de una clave ese día, se usa en vez del gráfico */
+function ovAsigna(clave, fecha) {
+  const r = ((S.residencia || {})[fecha] || []).find(x => x[0] === clave && x[2] && x[2].pres);
+  return r ? r[2] : null;
+}
+function tareaRes(clave, fecha) {
+  const ov = ovAsigna(clave, fecha);
+  if (ov) return { clave, pres: ov.pres, fin: ov.fin, segs: (ov.segs || []).map(x => ({ nota: '', encender: false, ...x })), asigna: true };
+  return graficoPara(fecha).tareas[clave] || null;
+}
 function horarioClave(clave, fecha) {
-  const t = graficoPara(fecha).tareas[clave];
+  const t = tareaRes(clave, fecha);
   if (t) return { ini: t.pres, fin: t.fin };
   const m = /^[78](\d\d)(\d)$/.exec(clave);
   if (m) { const h = +m[1]; return { ini: pad(h) + ':00', fin: pad((h + +m[2]) % 24) + ':00' }; }
@@ -159,14 +169,14 @@ function dlgResidencia() {
   $('#sh-in').querySelectorAll('.resl li[data-k]').forEach(li => li.onclick = () => dlgCompa(filas[+li.dataset.k]));
 }
 function dlgCompa(x) {
-  const t = graficoPara(sel).tareas[x.c], ev = x.ev;
+  const t = tareaRes(x.c, sel), ev = x.ev;
   const tr = t ? t.segs.filter(s => s.tipo === 'T' || s.tipo === 'V').map(s => `<li><b>${s.tipo === 'V' ? 'V ' : ''}${esc(s.tren)}</b><span>${esc(E.ST_NAME[s.orig] || s.orig)} → ${esc(E.ST_NAME[s.dest] || s.dest)}</span><span class="hr">${esc(s.dep)}–${esc(s.arr)}</span></li>`).join('') : '';
   const sc = t && t.segs.some(s => s.tipo === 'SC');
   const txt = (l, quien) => l.length ? l.map(d => `<span class="${d.min < DESCANSO_ABS ? 'bad' : d.min < DESCANSO_MIN ? 'warn' : 'okc'}">${E.dur(d.min)} ${d.lado}</span>`).join(' · ') : '<span class="note">sin turno al lado</span>';
   const mio = resolver(sel);
   const nivelTxt = { ok: 'Puedes cambiarlo', mer: 'Se puede, con merma', no: 'No da las 12 h' }[ev ? ev.nivel : 'ok'];
   $('#sh-in').innerHTML = `<h3>${esc(x.c)} · ${esc(x.n)}</h3>
-    <p class="pr"><b class="cmp">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</b>${t ? `<span class="note">jornada ${E.dur(((_hm(t.fin) - _hm(t.pres)) + 1440) % 1440)}</span>` : ''}</p>
+    <p class="pr"><b class="cmp">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</b>${t ? `<span class="note">jornada ${E.dur(((_hm(t.fin) - _hm(t.pres)) + 1440) % 1440)}${t.asigna ? ' · horario del asigna' : ''}</span>` : ''}</p>
     ${tr ? `<ul class="cmpt">${tr}</ul>` : sc ? '<p class="note">Reserva (SC)</p>' : ''}
     ${ev ? `<div class="pfs"><div class="pf"><span>Tu descanso con su turno</span><b>${txt(ev.yo)}</b></div>
       <div class="pf"><span>Su descanso con tu ${esc(mio.codigo || 'día')}</span><b>${ev.sinDatos ? '<span class="note">sin datos de sus días</span>' : txt(ev.el)}</b></div></div>

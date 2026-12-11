@@ -24,7 +24,7 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.57';
+const VERSION = '2.58';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -371,8 +371,8 @@ function dlgConsulta(clave, fecha) {
   if (!/^\d{4}$/.test(c)) { if (qe) { qe.textContent = 'Pon una clave de 3 o 4 cifras.'; qe.hidden = false; } return; }
   if (qe) qe.hidden = true;
   const f = fecha || sel, guardado = S.dias[f], selAnt = sel, tengo = resolver(f);
-  const g = graficoPara(f), t = g.tareas[c];
-  S.dias[f] = { codigo: c, origen: 'consulta' }; sel = f; calcDescansos();
+  const g = graficoPara(f), t = g.tareas[c], ova = ovAsigna(c, f);
+  S.dias[f] = { codigo: c, origen: 'consulta', ...(ova ? { override: { ...tareaRes(c, f), origen: 'asigna' } } : {}) }; sel = f; calcDescansos();
   let h, sigTxt = '';
   try {
     h = htmlDia(true);
@@ -784,12 +784,18 @@ async function importarAsigna(file) {
     const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y un número de teléfono de 6 cifras. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
 Busca SOLO la fila de: nombre "${S.perfil.nombre}" (el orden de nombre y apellidos puede variar).
 Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío.
-Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya): [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","telefono":"912345"}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
+Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya), con su horario y trayectos leídos igual que arriba: [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","telefono":"912345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
     try {
       const res = await sample.json(prompt, { images: lote, modelTier: 'complex' });
       (res.fechas || []).forEach(f => fechasVistas.add(f));
       for (const fl of (res.filas || [])) if (fl && fl.fecha && fl.clave) encontrados[fl.fecha] = fl;
-      for (const fl of (res.todas || [])) if (fl && fl.fecha && fl.clave && fl.nombre) todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre), telefono: /^0*$/.test(String(fl.telefono || '')) ? '' : String(fl.telefono) });
+      for (const fl of (res.todas || [])) if (fl && fl.fecha && fl.clave && fl.nombre) {
+        const ok = /^\d\d:\d\d$/.test(fl.presentacion || '') && /^\d\d:\d\d$/.test(fl.finalizacion || '') && Array.isArray(fl.trayectos) && !JSON.stringify(fl.trayectos).includes('?');
+        const ov = ok ? { pres: fl.presentacion, fin: fl.finalizacion, segs: fl.trayectos.map(x => ({ tipo: x.tipo, tren: String(x.tren || '').replace(/^V/, ''), orig: x.orig, dest: x.dest, dep: x.salida, arr: x.llegada })) } : null;
+        const t = graficoPara(fl.fecha).tareas[String(fl.clave)];
+        const igual = ov && t && E.horasDe(t).join() === E.horasDe(ov).join();
+        todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre), telefono: /^0*$/.test(String(fl.telefono || '')) ? '' : String(fl.telefono), ...(ov && !igual ? { ov } : {}) });
+      }
     } catch (e) {
       log('No he podido leer estas páginas (' + (e && (e.code || e.message) || 'error') + ').');
       if (e && e.code === 'not_granted') return;
