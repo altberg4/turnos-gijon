@@ -19,7 +19,7 @@ const Engine = (() => {
       for (const i of it) {
         const m = i.s.match(/Entrada en vigor:\s*(\d\d)\/(\d\d)\/(\d{4})/);
         if (m) out.vigor = `${m[3]}-${m[2]}-${m[1]}`;
-        if (/^Gij[oó]n - /.test(i.s) || /soterramiento/i.test(i.s)) out.titulo = i.s.trim();
+        if (!out.titulo && (/^(Gij[oó]n|El Berr[oó]n|Laviana|Pravia)\b.* - /i.test(i.s) || /soterramiento/i.test(i.s))) out.titulo = i.s.trim();
       }
       const times = it.filter(i => i.x > 30 && i.x < 50 && /^\d\d:\d\d$/.test(i.s.trim())).sort((a,b)=>b.y-a.y);
       for (let k = 0; k + 1 < times.length; k += 2) {

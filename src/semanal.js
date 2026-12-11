@@ -143,6 +143,7 @@ function evaluarCambio(clave, nombre, fecha) {
   return { yo, el, nivel: _nivel(todos), sinDatos: ca === undefined && cs === undefined, ca, cs };
 }
 function dlgResidencia() {
+  if (miRes() !== 'GIJON') { $('#sh-in').innerHTML = `<h3>Residencia</h3><p class="note">De momento la app solo tiene los semanales de Gijón. Los de ${esc(resNom())} llegarán más adelante.</p><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`; $('#sheet').classList.add('on'); $('#sh-no').onclick = () => $('#sheet').classList.remove('on'); return; }
   const L = (S.residencia || {})[sel] || [], yo = normNom(S.perfil.nombre);
   const filas = L.map(([c, n]) => ({ c, n, h: horarioClave(c, sel), yo: yo && normNom(n) === yo }))
     .sort((a, b) => (a.h ? a.h.ini : '99') < (b.h ? b.h.ini : '99') ? -1 : (a.h ? a.h.ini : '99') > (b.h ? b.h.ini : '99') ? 1 : a.c.localeCompare(b.c));

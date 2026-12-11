@@ -24,12 +24,18 @@ const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tare
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.56';
+const VERSION = '2.57';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
-const graficos = () => [BASE, ...S.graficos].sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
-const graficoPara = f => { let g = null; for (const x of graficos()) if (x.vigor <= f) g = x; return g || graficos()[0]; };
+/* residencias: cada una con su cuadro de tareas. Gijón trae el suyo incluido */
+const RESIDENCIAS = [['GIJON','Gijón'],['EL BERRON','El Berrón'],['LAVIANA','Laviana'],['PRAVIA','Pravia']];
+const miRes = () => S.perfil.residencia || 'GIJON';
+const resNom = (r = miRes()) => (RESIDENCIAS.find(x => x[0] === r) || [r, r])[1];
+const resDe = g => g.residencia || 'GIJON';
+const SIN_GRAFICO = { vigor: '0000-00-00', titulo: '', tareas: {}, vacio: true };
+const graficos = () => [BASE, ...S.graficos].filter(g => resDe(g) === miRes()).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
+const graficoPara = f => { const L = graficos(); let g = null; for (const x of L) if (x.vigor <= f) g = x; return g || L[0] || SIN_GRAFICO; };
 
 /* ---------- guardado: db por persona, si no localStorage ---------- */
 const Store = {
@@ -128,7 +134,7 @@ function resolver(fecha) {
   if (r.override) o.tarea = r.override;
   else if (k.tipo === 'TURNO' || k.tipo === 'SC') o.tarea = k.tarea;
   else if (k.tipo === 'MIL') o.tarea = E.tareaMil(k);
-  if ((k.tipo === 'TURNO') && !k.tarea && !r.override && r.origenDetalle !== 'la app anterior' && r.origen !== 'historico') o.flags.push({ t:'La clave '+r.codigo+' no está en el gráfico', c:'b' });
+  if ((k.tipo === 'TURNO') && !k.tarea && !r.override && r.origenDetalle !== 'la app anterior' && r.origen !== 'historico') o.flags.push(graficoPara(fecha).vacio ? { t:'Sin cuadro de tareas de '+resNom(), c:'w' } : { t:'La clave '+r.codigo+' no está en el gráfico', c:'b' });
   if (r.milOrig) {
     o.mil = r.milOrig;
     if (k.tipo !== 'MIL') o.milEstado = 'pinchado';
@@ -221,7 +227,7 @@ function render() {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-'+vista));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
   const t = $('#titulo'), st = $('#sub');
-  if (vista === 'cal') { t.textContent = MESES[mes.m][0].toUpperCase()+MESES[mes.m].slice(1)+' '+mes.y; st.textContent = S.perfil.nombre || 'Mis turnos · Gijón'; renderCal(); renderPrevia(); }
+  if (vista === 'cal') { t.textContent = MESES[mes.m][0].toUpperCase()+MESES[mes.m].slice(1)+' '+mes.y; st.textContent = S.perfil.nombre || 'Mis turnos · ' + resNom(); renderCal(); renderPrevia(); }
   if (vista === 'dia') { const d = parseISO(sel); t.textContent = DIAS[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MESES[d.getMonth()].slice(0,3); st.textContent = fechaLarga(sel)+' de '+d.getFullYear(); renderDia(); }
   if (vista === 'res') { t.textContent = 'Resumen ' + mes.y; st.textContent = 'Año natural'; renderRes(); }
   if (vista === 'dat') { t.textContent = 'Datos'; st.textContent = 'Gráficos, mensual, asignas y perfil'; renderDat(); }
@@ -256,6 +262,7 @@ function renderCal() {
   const ahora = new Date(); const b = [];
   if (SOLO && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches)
     b.unshift('Ábrela desde el icono de tu pantalla de inicio (Compartir → Añadir a pantalla de inicio). En Safari o desde un enlace de WhatsApp los datos no se guardan en el mismo sitio y se pueden perder.');
+  if (!graficos().length) b.push(`Aún no hay cuadro de tareas de ${resNom()}. Súbelo en Datos → "Gráfico de tareas nuevo (PDF)". Mientras tanto verás tus claves, pero sin horarios ni trenes.`);
   $('#banner').innerHTML = b.map(x=>`<div class="banner">${esc(x)}</div>`).join('');
   const vac = !Object.keys(S.dias).length;
   $('#vacio').style.display = vac ? 'block' : 'none';
@@ -446,6 +453,7 @@ function renderDat() {
   let h = '';
   h += `<div class="card"><h3>Tu perfil</h3>
     <label class="f" for="pnom">Nombre tal como sale en los asignas</label><input id="pnom" type="text" value="${esc(S.perfil.nombre)}" placeholder="APELLIDOS, NOMBRE" autocomplete="off">
+    <label class="f" for="pres">Residencia</label><select id="pres">${RESIDENCIAS.map(([k, n]) => `<option value="${k}"${miRes() === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
     <label class="f" for="pmat">Matrícula (opcional)</label><input id="pmat" type="text" value="${esc(S.perfil.matricula)}" inputmode="numeric" autocomplete="off">
     <label class="f" for="ptel">Teléfono (opcional)</label><input id="ptel" type="tel" value="${esc(S.perfil.telefono||'')}" inputmode="tel" autocomplete="off">${SOLO || Store.puedeCompartir ? `
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
@@ -459,13 +467,13 @@ function renderDat() {
     <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
     <label class="btn">Anual (PDF)<input type="file" accept="application/pdf" id="f-anu" hidden></label>
-    ${SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
+    ${miRes() !== 'GIJON' ? '' : SOLO ? `<button class="btn" data-a="semanal">Buscar semanal nuevo</button>` : `<label class="btn">Asigna semanal o de puente (PDF)<input type="file" accept="application/pdf" id="f-asg" hidden></label>`}
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += renderContactos();
   h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button><div class="swrow"><span>Transparencia</span><button class="sw ${S.perfil.cristal === false ? '' : 'on'}" data-a="cristal" role="switch" aria-checked="${S.perfil.cristal === false ? 'false' : 'true'}" aria-label="Transparencia"><i></i></button></div></div>`;
   h += `<div class="card" id="exp"></div>`;
-  h += `<div class="card"><h3>Gráficos de tareas</h3><table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
+  h += `<div class="card"><h3>Gráficos de tareas · ${esc(resNom())}</h3>${gs.length ? '' : `<p class="warn">Todavía no hay ningún cuadro de tareas de ${esc(resNom())}. Súbelo con "Gráfico de tareas nuevo (PDF)" en Importar.</p>`}<table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
   { const uc = S.perfil.ultimaCopia, ult = uc ? Math.floor((Date.now() - uc) / 864e5) : null;
@@ -654,7 +662,7 @@ async function cargarCopia(file) {
   hoja(`<h3>Cargar copia</h3><p>Copia del ${esc(d.fecha ? fechaCorta(d.fecha.slice(0, 10)) : '¿?')} con ${n} días. Sustituye tus días, cambios y perfil actuales por los de la copia.</p>`, () => {
     S.perfil = { ...S.perfil, ...(d.perfil || {}) }; S.dias = d.dias; S.cambios = d.cambios || [];
     if (d.contactos) S.contactos = d.contactos; if (d.residencia) S.residencia = d.residencia; if (d.semanalesVistos) S.semanalesVistos = d.semanalesVistos;
-    const vig = new Set((S.graficos || []).map(g => g.vigor)); let ng = 0; for (const g of d.graficos || []) if (g && g.vigor && g.tareas && !vig.has(g.vigor)) { S.graficos.push(g); ng++; } if (ng) Store.guardar(['graficos']);
+    const vig = new Set((S.graficos || []).map(g => resDe(g) + g.vigor)); let ng = 0; for (const g of d.graficos || []) if (g && g.vigor && g.tareas && !vig.has(resDe(g) + g.vigor)) { S.graficos.push(g); ng++; } if (ng) Store.guardar(['graficos']);
     if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal);
   });
   const ok = $('#sh-ok'); if (ok) ok.textContent = 'Cargar copia';
@@ -745,9 +753,11 @@ async function importarGrafico(file) {
   const n = Object.keys(g.tareas).length;
   if (!n || !g.vigor) { log('No he reconocido el gráfico (sin tareas o sin fecha de entrada en vigor).'); return; }
   g.avisos.forEach(a => log('Aviso: ' + a));
-  S.graficos = S.graficos.filter(x => x.vigor !== g.vigor);
-  S.graficos.push({ vigor: g.vigor, titulo: g.titulo, tareas: g.tareas, compartido: Store.puedeCompartir });
-  log(`Gráfico en vigor desde ${g.vigor.split('-').reverse().join('/')}: ${n} tareas.${Store.puedeCompartir ? ' Lo verán todos los que usen la app.' : ' Solo lo ves tú.'}`);
+  const res = miRes(), otra = RESIDENCIAS.find(([k, n]) => k !== res && new RegExp('^\\s*' + n.replace(/[óÓ]/g, '[oó]') + '\\b', 'i').test(g.titulo || ''));
+  if (otra) log(`Ojo: el título dice "${g.titulo}", que parece de ${otra[1]}, y tu residencia es ${resNom()}. Lo guardo como de ${resNom()}; si no es tuyo, cambia la residencia en tu perfil, vuelve a cargarlo y quita este.`);
+  S.graficos = S.graficos.filter(x => !(x.vigor === g.vigor && resDe(x) === res));
+  S.graficos.push({ vigor: g.vigor, titulo: g.titulo, tareas: g.tareas, residencia: res, compartido: Store.puedeCompartir });
+  log(`Gráfico de ${resNom()} en vigor desde ${g.vigor.split('-').reverse().join('/')}: ${n} tareas.${Store.puedeCompartir ? ' Lo verán todos los que usen la app.' : ' Solo lo ves tú.'}`);
   Store.guardar(['graficos']); renderDat();
 }
 
@@ -842,9 +852,9 @@ document.addEventListener('click', async e => {
   if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
   if (a === 'deshacer') deshacerManual(sel);
-  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo) setTimeout(() => recibirSemanal(true), 50); Store.guardar(); render(); }
+  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), residencia: $('#pres').value, ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo && miRes() === 'GIJON') setTimeout(() => recibirSemanal(true), 50); calcDescansos(); Store.guardar(); render(); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
-  if (a === 'borrag') { S.graficos = S.graficos.filter(g => g.vigor !== t.dataset.v); Store.guardar(['graficos']); render(); }
+  if (a === 'borrag') { S.graficos = S.graficos.filter(g => !(g.vigor === t.dataset.v && resDe(g) === miRes())); Store.guardar(['graficos']); render(); }
   if (a === 'bkdesc') descargarCopia();
   if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. No se puede deshacer.</p>', () => { S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
 });
@@ -901,5 +911,5 @@ function aplicarTema(t) {
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
 try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); } catch {}
-Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); if (SOLO && S.perfil.grupo) recibirSemanal(true); });
+Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); });
 }
