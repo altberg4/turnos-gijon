@@ -61,6 +61,9 @@ const Engine = (() => {
       const tok = (s.match(/\b(V?J?\d{5}|V\d{5}|AC|SC)\b\s*$/)||[])[1] || (s.match(/\b(V?\d{5}|AC|SC)\b/)||[])[1] || '';
       if (idx === 0 && times.length >= 3 && times[0] === pres) times = times.slice(1);
       if (idx === lines.length-1 && times.length >= 3 && times[times.length-1] === fin) times = times.slice(0,-1);
+      // toma o deje a mitad de turno ("10:41 GB 10:56 >> 11:46 AV 70212"): la hora suelta no es del tren
+      if (times.length >= 3 && /^\d\d:\d\d\s+[A-Z]{2}\b/.test(s)) times = times.slice(1);
+      if (times.length >= 3) times = times.slice(0, 2);
       if (times.length < 2) return;
       let tipo = 'T', tren = tok;
       if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || /\/\s*\//.test(s)) { tipo = 'SC'; tren = 'SC'; }

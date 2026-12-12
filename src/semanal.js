@@ -25,13 +25,15 @@ function esMiFila(fl) {
 async function recibirSemanal(silencioso) {
   const say = t => { if (!silencioso || vista === 'dat') log(t); };
   if (!S.perfil.grupo) return say('Pon la contraseña de grupo en tu perfil.');
-  if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
   let env;
   try { const r = await fetch('semanal.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); env = await r.json(); }
   catch (e) { return say('Todavía no hay ningún semanal publicado, o no hay conexión.'); }
   let pack;
   try { pack = await descifrarGrupo(env, S.perfil.grupo); }
   catch { return say('La contraseña de grupo no es correcta.'); }
+  const ng = recibirGraficos(pack.graficos);
+  if (ng) { revisarDifiere(); Store.guardar(['graficos', 'estado']); log(`Gráfico de tareas nuevo recibido (${ng}).`); if (vista !== 'dat') render(); else renderDat(); }
+  if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
   const semanas = (pack.semanas || []).filter(w => w && w.id);
   for (const w of [...semanas].sort((a, b) => (a.emitido || '') < (b.emitido || '') ? -1 : 1)) guardarResidencia(w.filas || []);
   Store.guardar();
@@ -63,9 +65,33 @@ async function publicarSemanal(nombre, fechas, filas) {
   semanas = semanas.filter(w => w.id !== id);
   semanas.push({ id, titulo: fechas.length ? `del ${fmt(fechas[0])} al ${fmt(fechas[fechas.length - 1])}` : nombre, emitido: new Date().toISOString(), fechas, filas });
   semanas = semanas.sort((a, b) => a.id < b.id ? -1 : 1).slice(-8);
-  const env = await cifrarGrupo({ semanas }, S.perfil.grupo);
+  const env = await cifrarGrupo({ semanas, graficos: graficosParaTodos() }, S.perfil.grupo);
   await ref.set({ cifrado: JSON.stringify(env), actualizado: new Date().toISOString() });
   log(`Semanal ${id} guardado para los compañeros (${filas.length} filas). Les llegará en la próxima copia a la web.`);
+}
+/* los gráficos "para todos" viajan con el semanal, así llegan también a la app de compañeros */
+const graficosParaTodos = () => (S.graficos || []).filter(g => g.compartido && g.vigor && g.tareas).map(({ compartido, ...g }) => g);
+async function publicarGraficos() {
+  if (SOLO || !Store.db || !Store.puedeCompartir) return;
+  if (!S.perfil.grupo) { log('Para que el gráfico les llegue a los compañeros, pon la contraseña de grupo en tu perfil y vuelve a cargarlo.'); return; }
+  const ref = Store.db.doc('compartido/semanal');
+  let semanas = [];
+  try { const d = await ref.get(); if (d.exists && d.data().cifrado) semanas = (await descifrarGrupo(JSON.parse(d.data().cifrado), S.perfil.grupo)).semanas || []; } catch { return log('No he podido leer el semanal compartido (¿contraseña de grupo distinta?); el gráfico no se ha enviado a los compañeros.'); }
+  const env = await cifrarGrupo({ semanas, graficos: graficosParaTodos() }, S.perfil.grupo);
+  await ref.set({ cifrado: JSON.stringify(env), actualizado: new Date().toISOString() });
+  log('Gráfico enviado a la app de compañeros: les llegará en la próxima copia a la web (14:47 o 21:47).');
+}
+function recibirGraficos(lista) {
+  let n = 0;
+  for (const g of lista || []) {
+    if (!g || !g.vigor || !g.tareas) continue;
+    const i = S.graficos.findIndex(x => x.vigor === g.vigor && resDe(x) === resDe(g));
+    const nuevo = { ...g, compartido: true };
+    if (i >= 0) { if (JSON.stringify(S.graficos[i].tareas) === JSON.stringify(g.tareas)) continue; S.graficos[i] = nuevo; }
+    else S.graficos.push(nuevo);
+    n++;
+  }
+  return n;
 }
 
 /* reenviar a los compañeros la Residencia que tengo (con los horarios del asigna) desde hace 3 días */
