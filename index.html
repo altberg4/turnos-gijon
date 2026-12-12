@@ -631,7 +631,7 @@ const BASE = expand(JSON.parse(document.getElementById('grafico-base').textConte
 const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.63';
+const VERSION = '2.64';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1377,7 +1377,8 @@ async function importarGrafico(file) {
   S.graficos.push({ vigor: g.vigor, titulo: g.titulo, tareas: g.tareas, residencia: res, compartido: Store.puedeCompartir });
   log(`Gráfico de ${resNom()} en vigor desde ${g.vigor.split('-').reverse().join('/')}: ${n} tareas.${Store.puedeCompartir ? ' Lo verán todos los que usen la app.' : ' Solo lo ves tú.'}`);
   const ok = revisarDifiere(); if (ok) log(`${ok} días que salían como distintos del gráfico ya coinciden con este.`);
-  Store.guardar(ok ? ['graficos', 'estado'] : ['graficos']); renderDat();
+  Store.guardar(ok ? ['graficos', 'estado'] : ['graficos']);
+  if (Store.puedeCompartir) publicarGraficos().catch(e => log('No se pudo enviar el gráfico a los compañeros (' + (e && (e.code || e.message) || 'error') + ').')); renderDat();
 }
 
 async function importarAsigna(file) {
@@ -1482,13 +1483,15 @@ function esMiFila(fl) {
 async function recibirSemanal(silencioso) {
   const say = t => { if (!silencioso || vista === 'dat') log(t); };
   if (!S.perfil.grupo) return say('Pon la contraseña de grupo en tu perfil.');
-  if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
   let env;
   try { const r = await fetch('semanal.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); env = await r.json(); }
   catch (e) { return say('Todavía no hay ningún semanal publicado, o no hay conexión.'); }
   let pack;
   try { pack = await descifrarGrupo(env, S.perfil.grupo); }
   catch { return say('La contraseña de grupo no es correcta.'); }
+  const ng = recibirGraficos(pack.graficos);
+  if (ng) { revisarDifiere(); Store.guardar(['graficos', 'estado']); log(`Gráfico de tareas nuevo recibido (${ng}).`); if (vista !== 'dat') render(); else renderDat(); }
+  if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
   const semanas = (pack.semanas || []).filter(w => w && w.id);
   for (const w of [...semanas].sort((a, b) => (a.emitido || '') < (b.emitido || '') ? -1 : 1)) guardarResidencia(w.filas || []);
   Store.guardar();
@@ -1520,9 +1523,33 @@ async function publicarSemanal(nombre, fechas, filas) {
   semanas = semanas.filter(w => w.id !== id);
   semanas.push({ id, titulo: fechas.length ? `del ${fmt(fechas[0])} al ${fmt(fechas[fechas.length - 1])}` : nombre, emitido: new Date().toISOString(), fechas, filas });
   semanas = semanas.sort((a, b) => a.id < b.id ? -1 : 1).slice(-8);
-  const env = await cifrarGrupo({ semanas }, S.perfil.grupo);
+  const env = await cifrarGrupo({ semanas, graficos: graficosParaTodos() }, S.perfil.grupo);
   await ref.set({ cifrado: JSON.stringify(env), actualizado: new Date().toISOString() });
   log(`Semanal ${id} guardado para los compañeros (${filas.length} filas). Les llegará en la próxima copia a la web.`);
+}
+/* los gráficos "para todos" viajan con el semanal, así llegan también a la app de compañeros */
+const graficosParaTodos = () => (S.graficos || []).filter(g => g.compartido && g.vigor && g.tareas).map(({ compartido, ...g }) => g);
+async function publicarGraficos() {
+  if (SOLO || !Store.db || !Store.puedeCompartir) return;
+  if (!S.perfil.grupo) { log('Para que el gráfico les llegue a los compañeros, pon la contraseña de grupo en tu perfil y vuelve a cargarlo.'); return; }
+  const ref = Store.db.doc('compartido/semanal');
+  let semanas = [];
+  try { const d = await ref.get(); if (d.exists && d.data().cifrado) semanas = (await descifrarGrupo(JSON.parse(d.data().cifrado), S.perfil.grupo)).semanas || []; } catch { return log('No he podido leer el semanal compartido (¿contraseña de grupo distinta?); el gráfico no se ha enviado a los compañeros.'); }
+  const env = await cifrarGrupo({ semanas, graficos: graficosParaTodos() }, S.perfil.grupo);
+  await ref.set({ cifrado: JSON.stringify(env), actualizado: new Date().toISOString() });
+  log('Gráfico enviado a la app de compañeros: les llegará en la próxima copia a la web (14:47 o 21:47).');
+}
+function recibirGraficos(lista) {
+  let n = 0;
+  for (const g of lista || []) {
+    if (!g || !g.vigor || !g.tareas) continue;
+    const i = S.graficos.findIndex(x => x.vigor === g.vigor && resDe(x) === resDe(g));
+    const nuevo = { ...g, compartido: true };
+    if (i >= 0) { if (JSON.stringify(S.graficos[i].tareas) === JSON.stringify(g.tareas)) continue; S.graficos[i] = nuevo; }
+    else S.graficos.push(nuevo);
+    n++;
+  }
+  return n;
 }
 
 /* reenviar a los compañeros la Residencia que tengo (con los horarios del asigna) desde hace 3 días */
@@ -1680,7 +1707,7 @@ document.addEventListener('click', async e => {
   if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), residencia: $('#pres').value, ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo && miRes() === 'GIJON') setTimeout(() => recibirSemanal(true), 50); calcDescansos(); Store.guardar(); render(); }
   if (a === 'reenviar') { logTxt = ''; reenviarSemanal().catch(e => log('No se pudo reenviar (' + (e && (e.code || e.message) || 'error') + ').')); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
-  if (a === 'borrag') { S.graficos = S.graficos.filter(g => !(g.vigor === t.dataset.v && resDe(g) === miRes())); revisarDifiere(); Store.guardar(['graficos', 'estado']); render(); }
+  if (a === 'borrag') { S.graficos = S.graficos.filter(g => !(g.vigor === t.dataset.v && resDe(g) === miRes())); revisarDifiere(); Store.guardar(['graficos', 'estado']); if (Store.puedeCompartir) publicarGraficos().catch(() => {}); render(); }
   if (a === 'bkdesc') descargarCopia();
   if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. No se puede deshacer.</p>', () => { S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
 });
