@@ -25,7 +25,7 @@ const BASE = expand(JSON.parse(document.getElementById('grafico-base').textConte
 const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.64';
+const VERSION = '2.65';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -121,7 +121,8 @@ const Store = {
 const SIV = { 'GB-OV': '3300', 'OV-GB': '3301', 'GB-LA': '3303', 'LA-GB': '3302', 'GB-LA SD': '3355', 'LA-GB SD': '3374' };
 // SIV de Cudillero por número de tren (tabla de 2024): "tren:código" (diario) o "tren:laborable/sábados-domingos-festivos"
 const SIV_CU = Object.fromEntries('70200:3322/ 70201:3331/ 70202:3324/ 70203:3333/3331 70204:/3332 70205:3333/ 70206:3396 70207:3333 70208:3396 70209:/3331 70210:3396 70211:3333 70212:3396 70213:3333 70214:3396 70215:3333 70216:3396 70217:3333 70218:3332 70219:3331 70220:3396 70221:3333 70222:3396 70223:3333 70224:3396 70225:3333 70226:3396 70227:3333 70228:3396 70229:3333 70230:3396 70231:3333 70232:3396 70233:3335 70234:3396 70235:3335/ 70236:3396 70237:3335 70238:3332 70250:3330 70251:3337 70252:3330 70253:3395/3339 70254:3394 70255:3395 70256:3334/3344 70300:3326/ 70301:3341/3393 70302:3328/ 70303:3343/3345 70304:3326/ 70305:3343/3345 70306:3338/3394 70307:3343/3339 70308:3340 70309:3341 70310:3340/3342 70311:3341/3393 70312:3340 70313:3341 70314:3340/3342 70315:3343/3345 70316:3328/3330 70317:3341 70318:/3326 70319:3341/3393 70320:3328/3392 70321:3341 70322:3344 70324:3334/3336 70326:3338/3394 70327:3343/3345 70328:/3326 70329:/3329'.split(' ').map(x => { const [t, c] = x.split(':'); return [t, c.includes('/') ? c.split('/') : [c, c]]; }));
-const SIV_TREN = { '70485': '3354' };
+// 70485 salía 3354 en la tabla de 2024, pero hoy es un GB→OV normal (3300): Alvaro, 12/12
+const SIV_TREN = {};
 function sivDe(s, fecha) {
   if (s.tipo !== 'T') return null;
   const k = s.orig + '-' + s.dest;
