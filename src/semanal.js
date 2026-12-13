@@ -205,7 +205,7 @@ function dlgResidencia() {
 }
 function dlgCompa(x) {
   const t = tareaRes(x.c, sel), ev = x.ev;
-  const tr = t ? t.segs.filter(s => s.tipo === 'T' || s.tipo === 'V').map(s => `<li><b>${s.tipo === 'V' ? 'V ' : ''}${esc(s.tren)}</b><span>${esc(E.ST_NAME[s.orig] || s.orig)} → ${esc(E.ST_NAME[s.dest] || s.dest)}</span><span class="hr">${esc(s.dep)}–${esc(s.arr)}</span></li>`).join('') : '';
+  const tr = t ? t.segs.filter(s => s.tipo === 'T' || s.tipo === 'V').map(s => `<li><b>${s.tren === 'TX' ? 'Taxi' : (s.tipo === 'V' ? 'V ' : '') + esc(s.tren)}</b><span>${esc(E.ST_NAME[s.orig] || s.orig)} → ${esc(E.ST_NAME[s.dest] || s.dest)}</span><span class="hr">${esc(s.dep)}–${esc(s.arr)}</span></li>`).join('') : '';
   const sc = t && t.segs.some(s => s.tipo === 'SC');
   const txt = (l, quien) => l.length ? l.map(d => `<span class="${d.min < DESCANSO_ABS ? 'bad' : d.min < DESCANSO_MIN ? 'warn' : 'okc'}">${E.dur(d.min)} ${d.lado}</span>`).join(' · ') : '<span class="note">sin turno al lado</span>';
   const mio = resolver(sel);

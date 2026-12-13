@@ -20,12 +20,13 @@ const FRANJA = { M:'Mañana', I:'Intermedio', T:'Tarde' };
 const TIPO_TXT = { TURNO:'Turno', SC:'Reserva (SC)', MIL:'Reserva', DESC:'Descanso', DD:'Descanso detraíble', VA:'Vacaciones', JT:'Jornada de transición', LZ:'Licencia de libre disposición', DC:'Descanso compensatorio', LT:'Licencia de traslado', RM:'Reconocimiento médico', F:'Formación', OTRO:'Otro', VACIO:'Sin datos' };
 
 /* ---------- datos base ---------- */
-const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tareas[k]; t[k] = { clave:k, dias:x.dias, pres:x.pres, fin:x.fin, segs:x.segs.map(s=>({tipo:s.t,tren:s.n,orig:s.o,dest:s.d,dep:s.a,arr:s.b,nota:s.x||'',encender:!!s.e})) }; } return { vigor:g.vigor, titulo:g.titulo, tareas:t, base:true }; };
+const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tareas[k]; t[k] = { clave:k, dias:x.dias, pres:x.pres, fin:x.fin, segs:x.segs.map(s=>({tipo:s.t,tren:s.n,orig:s.o,dest:s.d,dep:s.a,arr:s.b,nota:s.x||'',encender:!!s.e})) }; } return { vigor:g.vigor, titulo:g.titulo, ...(g.residencia ? { residencia:g.residencia } : {}), tareas:t, base:true }; };
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textContent));
+const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.66';
+const VERSION = '2.67';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -35,7 +36,7 @@ const miRes = () => S.perfil.residencia || 'GIJON';
 const resNom = (r = miRes()) => (RESIDENCIAS.find(x => x[0] === r) || [r, r])[1];
 const resDe = g => g.residencia || 'GIJON';
 const SIN_GRAFICO = { vigor: '0000-00-00', titulo: '', tareas: {}, vacio: true };
-const graficos = () => [...[BASE, BASE2].filter(b => !S.graficos.some(g => g.vigor === b.vigor && resDe(g) === resDe(b))), ...S.graficos].filter(g => resDe(g) === miRes()).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
+const graficos = () => [...[BASE, BASE2, BASE3].filter(b => !S.graficos.some(g => g.vigor === b.vigor && resDe(g) === resDe(b))), ...S.graficos].filter(g => resDe(g) === miRes()).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
 const graficoPara = f => { const L = graficos(); let g = null; for (const x of L) if (x.vigor <= f) g = x; return g || L[0] || SIN_GRAFICO; };
 /* con un gráfico nuevo, los días que ya coinciden con él dejan de salir como "distinto del gráfico" */
 function revisarDifiere() {
@@ -236,6 +237,7 @@ const fechaLarga = f => { const d = parseISO(f); return `${DIAS[d.getDay()]} ${d
 
 /* ---------- vistas ---------- */
 function render() {
+  E.ST_NAME.CA = miRes() === 'PRAVIA' ? 'Cadavéu' : 'Candás'; // en el gráfico de Pravia CA es Cadavéu (línea de Ribadeo)
   calcDescansos();
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-'+vista));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
@@ -358,9 +360,9 @@ function htmlDia(consulta) {
         if (p) h += `<li class="pz ${an.refrigerio===p?'ref':''}"><span></span><span>${an.refrigerio===p?'Refrigerio':'Parada'} de ${E.dur(p.min)} en ${esc(E.ST_NAME[p.est]||p.est)}</span><span></span></li>`;
       }
       const ln = E.linea(s), sv = sivDe(s, sel);
-      const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? 'De viajero' : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
+      const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? (s.tren==='TX' ? 'En taxi' : 'De viajero') : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
       const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
-      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : '')+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
+      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tren==='TX' ? 'Taxi' : s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : '')+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
     });
     h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;

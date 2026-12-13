@@ -1,7 +1,7 @@
 /* Motor de turnos: parsers de PDF (a partir de items de texto de pdf.js) y cálculos. */
 const Engine = (() => {
-  const ST = ['GB','OV','LA','EB','PR','AV','CU','CA'];
-  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás'};
+  const ST = ['GB','OV','LA','EB','PR','AV','CU','CA','SE','RI','TR','SO'];
+  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás',SE:'San Esteban',RI:'Ribadeo',TR:'Trubia',SO:'Soto de Luiña'};
   const toMin = s => { const [h,m] = s.split(':').map(Number); return h*60+m; };
   const fmt = m => { m = ((Math.round(m)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
   const dur = m => { const s = m<0?'-':''; m=Math.abs(Math.round(m)); return s+Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); };
@@ -19,7 +19,7 @@ const Engine = (() => {
       for (const i of it) {
         const m = i.s.match(/Entrada en vigor:\s*(\d\d)\/(\d\d)\/(\d{4})/);
         if (m) out.vigor = `${m[3]}-${m[2]}-${m[1]}`;
-        if (!out.titulo && (/^(Gij[oó]n|El Berr[oó]n|Laviana|Pravia)\b.* - /i.test(i.s) || /soterramiento/i.test(i.s))) out.titulo = i.s.trim();
+        if (!out.titulo && (/^(Gij[oó]n|El Berr[oó]n|Laviana|Pravia)\b.* - /i.test(i.s) || /^Pravia\s+\d/i.test(i.s.trim()) || /soterramiento/i.test(i.s))) out.titulo = i.s.trim();
       }
       const times = it.filter(i => i.x > 30 && i.x < 50 && /^\d\d:\d\d$/.test(i.s.trim())).sort((a,b)=>b.y-a.y);
       for (let k = 0; k + 1 < times.length; k += 2) {
@@ -57,8 +57,8 @@ const Engine = (() => {
       s = s.replace(/\*[^*]+\*/,'').trim();
       const enc = (s.match(/>/g)||[]).length;
       let times = s.match(/\d\d:\d\d/g) || [];
-      const sts = (s.match(/\b(GB|OV|LA|EB|PR|AV|CU|CA)\b/g) || []);
-      const tok = (s.match(/\b(V?J?\d{5}|V\d{5}|AC|SC)\b\s*$/)||[])[1] || (s.match(/\b(V?\d{5}|AC|SC)\b/)||[])[1] || '';
+      const sts = (s.match(/\b(GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO)\b/g) || []);
+      const tok = (s.match(/\b(V?J?\d{5}|V\d{5}|AC|SC|TX)\b\s*$/)||[])[1] || (s.match(/\b(V?\d{5}|AC|SC)\b/)||[])[1] || '';
       if (idx === 0 && times.length >= 3 && times[0] === pres) times = times.slice(1);
       if (idx === lines.length-1 && times.length >= 3 && times[times.length-1] === fin) times = times.slice(0,-1);
       // toma o deje a mitad de turno ("10:41 GB 10:56 >> 11:46 AV 70212"): la hora suelta no es del tren
@@ -66,7 +66,8 @@ const Engine = (() => {
       if (times.length >= 3) times = times.slice(0, 2);
       if (times.length < 2) return;
       let tipo = 'T', tren = tok;
-      if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || /\/\s*\//.test(s)) { tipo = 'SC'; tren = 'SC'; }
+      if (tok === 'TX') { tipo = 'V'; tren = 'TX'; } // viaje sin servicio en taxi (Pravia)
+      else if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || /\/\s*\//.test(s)) { tipo = 'SC'; tren = 'SC'; }
       else if (/^V/.test(tok)) { tipo = 'V'; tren = tok.replace(/^VJ?/,''); }
       segs.push({ tipo, tren, orig: sts[0]||'', dest: sts[sts.length-1]||'', dep: times[0], arr: times[1], nota, encender: idx===0 && enc>=3 });
     });
@@ -123,7 +124,7 @@ const Engine = (() => {
   function reconstruir(zone, ax) {
     const mins = zone.filter(i => /^\d\d$/.test(i.s)).sort((a,b)=>a.x-b.x);
     const sts = [];
-    for (const i of zone.filter(i => /^(GB|OV|LA|EB|PR|AV|CU|CA)+$/.test(i.s))) {
+    for (const i of zone.filter(i => /^(GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO)+$/.test(i.s))) {
       const parts = i.s.match(/.{2}/g), w = i.w/parts.length;
       parts.forEach((p, k) => sts.push({ s: p, x: i.x + w*k + w/2 }));
     }
@@ -276,8 +277,8 @@ const Engine = (() => {
   function linea(seg) {
     const s = [seg.orig, seg.dest];
     if (s.includes('LA')) return 'LA';
-    if (s.includes('OV') || s.includes('EB')) return 'OV';
-    if (s.some(x => ['CU','PR','AV','CA'].includes(x))) return 'CU';
+    if (s.includes('OV') || s.includes('EB') || s.includes('SE') || s.includes('TR')) return 'OV';
+    if (s.some(x => ['CU','PR','AV','CA','RI','SO'].includes(x))) return 'CU';
     return 'GB';
   }
 
