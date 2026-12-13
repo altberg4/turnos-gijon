@@ -26,7 +26,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.67';
+const VERSION = '2.68';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -237,7 +237,6 @@ const fechaLarga = f => { const d = parseISO(f); return `${DIAS[d.getDay()]} ${d
 
 /* ---------- vistas ---------- */
 function render() {
-  E.ST_NAME.CA = miRes() === 'PRAVIA' ? 'Cadavéu' : 'Candás'; // en el gráfico de Pravia CA es Cadavéu (línea de Ribadeo)
   calcDescansos();
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-'+vista));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
