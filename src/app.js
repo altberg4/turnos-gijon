@@ -27,7 +27,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.71';
+const VERSION = '2.72';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -533,6 +533,9 @@ function setCodigo(fecha, codigo, motivo, quien, extra = {}) {
   Object.assign(r, extra.campos || {});
   S.cambios.push({ fecha, de: antes, a: codigo, motivo, quien: quien || '', ts: Date.now() });
 }
+// códigos que van en el desplegable de "Cambiar", con su nombre entero
+const OTROS_COD = [['DD','Descanso detraíble'],['DCA','Descanso compensatorio del año anterior'],['LZA','Licencia de libre disposición del año anterior'],['VAA','Vacaciones anteriores'],['JT','Jornada de transición'],['LT','Licencia de traslado'],...Object.entries(E.LICS).map(([c,v])=>[c,v[0]])].filter(([c]) => c !== 'DD').sort((a,b) => a[1].localeCompare(b[1],'es'));
+const NOM_COD = Object.fromEntries([...OTROS_COD, ['DD','Descanso detraíble'], ['VA','Vacaciones'], ['LZ','Licencia de libre disposición'], ['DC','Descanso compensatorio'], ['F','Formación'], ['RM','Reconocimiento médico'], ['DESCANSO','Descanso']]);
 function dlgCambiar() {
   const o = resolver(sel), letra = LETRA[parseISO(sel).getDay()], g = graficoPara(sel);
   const suger = Object.values(g.tareas).filter(t => t.dias.includes(letra)).map(t => t.clave).sort();
@@ -540,7 +543,8 @@ function dlgCambiar() {
   hoja(`<h3>Cambiar ${esc(fechaLarga(sel).toLowerCase())}</h3>
     <label class="f" for="cc">Clave o código (4 cifras, 7xxx/8xxx, Descanso, licencia o baja)</label>
     <input id="cc" type="text" value="${esc(o.codigo)}" autocomplete="off" autocapitalize="characters">
-    <div class="picks" id="pk">${['Descanso','DD','VA','VAA','JT','LZ','LZA','DC','DCA','F','RM','LT',...Object.keys(E.LICS)].map(c=>`<button data-c="${c}"${E.LICS[c]?` title="${esc(E.LICS[c][0])}"`:''}>${c}</button>`).join('')}</div>
+    <div class="picks" id="pk">${['Descanso','DD','VA','LZ','DC','F','RM'].map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
+    <label class="f" for="cl">Licencias y bajas</label><select id="cl"><option value="">Elegir…</option>${OTROS_COD.map(([c,n])=>`<option value="${esc(c)}">${esc(c)} · ${esc(n)}</option>`).join('')}</select>
     <p class="note">Tareas de ${letra} en el gráfico:</p><div class="picks" id="pk2">${suger.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
     <label class="f" for="cm">Motivo</label><select id="cm">${['Programación','Cambio con compañero','Pinchado en reserva','Pinchado en DD','Corrección','Otro'].map(m=>`<option ${m===motivoDef?'selected':''}>${m}</option>`).join('')}</select>
     <label class="f" for="cq">Compañero (si es un cambio)</label><input id="cq" type="text" autocomplete="off">
@@ -551,9 +555,10 @@ function dlgCambiar() {
       if (/^[0-6]\d{3}$|^9\d{3}$/.test(c) && !graficoPara(sel).tareas[c]) { if (!confirmInline()) return false; }
       setCodigo(sel, c, $('#cm').value, $('#cq').value.trim());
     });
-  const info = () => { const c = $('#cc').value.trim().toUpperCase(), t = g.tareas[c]; $('#cinfo').textContent = t ? `${c}: ${t.pres}–${t.fin}, tarea de ${t.dias}` + (t.dias.includes(letra) ? '' : ` (ojo: hoy es ${letra})`) : E.LICS[c] ? E.LICS[c][0] : c === 'VAA' ? 'Vacaciones anteriores' : /^[78]\d{3}$/.test(c) ? `Reserva desde las ${c.slice(1,3)}:00, ${c.slice(3)} h` : ''; };
+  const info = () => { const c = $('#cc').value.trim().toUpperCase(), t = g.tareas[c]; $('#cinfo').textContent = t ? `${c}: ${t.pres}–${t.fin}, tarea de ${t.dias}` + (t.dias.includes(letra) ? '' : ` (ojo: hoy es ${letra})`) : NOM_COD[c] ? NOM_COD[c] : /^[78]\d{3}$/.test(c) ? `Reserva desde las ${c.slice(1,3)}:00, ${c.slice(3)} h` : ''; };
   $('#cc').oninput = info; info();
-  $('#sh-in').querySelectorAll('.picks button').forEach(b => b.onclick = () => { $('#cc').value = b.dataset.c; info(); });
+  $('#sh-in').querySelectorAll('.picks button').forEach(b => b.onclick = () => { $('#cc').value = b.dataset.c; $('#cl').value = ''; info(); });
+  $('#cl').onchange = () => { if ($('#cl').value) { $('#cc').value = $('#cl').value; info(); } };
 }
 let avisoClave = false;
 function confirmInline() { if (avisoClave) { avisoClave = false; return true; } $('#cinfo').innerHTML = '<span class="warn">Esa clave no está en el gráfico. Pulsa Guardar otra vez para ponerla igualmente.</span>'; avisoClave = true; return false; }
