@@ -25,7 +25,7 @@ const BASE = expand(JSON.parse(document.getElementById('grafico-base').textConte
 const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textContent));
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.65';
+const VERSION = '2.66';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -857,7 +857,10 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
 let ultTap = 0;
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.v && t.parentElement.classList.contains('tabs')) { vista = t.dataset.v; render(); return; }
+  if (t.dataset.v && t.parentElement.classList.contains('tabs')) {
+    if (t.dataset.v === vista) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tocar la pestaña en la que ya estás → arriba del todo
+    vista = t.dataset.v; render(); return;
+  }
   if (t.classList.contains('d') && t.dataset.f) {
     const f = t.dataset.f, now = Date.now();
     if (f === sel && now - ultTap < 400) { vista = 'dia'; render(); window.scrollTo(0,0); ultTap = 0; return; }
