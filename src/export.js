@@ -5,7 +5,7 @@ function tituloEvento(o) {
   const c = o.codigo || '';
   if (/^3\d{3}$/.test(c)) return c.slice(1);           // como en tu calendario: 195, 196…
   if (o.tarea) return c;
-  if (o.tipo === 'LZ' || o.tipo === 'DC') return c;     // LZ, LZA, DC, DCA
+  if (o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LIC') return c;     // LZ, LZA, DC, DCA
   return NOMBRE_DIA[o.tipo] || c;
 }
 function notaEvento(o) {

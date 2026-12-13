@@ -17,7 +17,8 @@ const FESTIVOS = {
 };
 const DESCANSO_MIN = 14*60, DESCANSO_ABS = 12*60;
 const FRANJA = { M:'Mañana', I:'Intermedio', T:'Tarde' };
-const TIPO_TXT = { TURNO:'Turno', SC:'Reserva (SC)', MIL:'Reserva', DESC:'Descanso', DD:'Descanso detraíble', VA:'Vacaciones', JT:'Jornada de transición', LZ:'Licencia de libre disposición', DC:'Descanso compensatorio', LT:'Licencia de traslado', RM:'Reconocimiento médico', F:'Formación', OTRO:'Otro', VACIO:'Sin datos' };
+const TIPO_TXT = { TURNO:'Turno', SC:'Reserva (SC)', MIL:'Reserva', DESC:'Descanso', DD:'Descanso detraíble', VA:'Vacaciones', JT:'Jornada de transición', LZ:'Licencia de libre disposición', DC:'Descanso compensatorio', LT:'Licencia de traslado', RM:'Reconocimiento médico', F:'Formación', LIC:'Licencia o baja', OTRO:'Otro', VACIO:'Sin datos' };
+const tipoTxt = o => o.tipo === 'LIC' ? o.k.nombre : o.tipo === 'VA' && o.k && o.k.anterior ? 'Vacaciones anteriores' : TIPO_TXT[o.tipo];
 
 /* ---------- datos base ---------- */
 const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tareas[k]; t[k] = { clave:k, dias:x.dias, pres:x.pres, fin:x.fin, segs:x.segs.map(s=>({tipo:s.t,tren:s.n,orig:s.o,dest:s.d,dep:s.a,arr:s.b,nota:s.x||'',encender:!!s.e})) }; } return { vigor:g.vigor, titulo:g.titulo, ...(g.residencia ? { residencia:g.residencia } : {}), tareas:t, base:true }; };
@@ -26,7 +27,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.70';
+const VERSION = '2.71';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -186,7 +187,9 @@ function resolver(fecha) {
   return o;
 }
 // cuenta como día trabajado para los 215
-const trabajado = o => (o.tipo === 'TURNO' || o.tipo === 'SC' || o.tipo === 'JT' || o.tipo === 'MIL' || o.tipo === 'F' || o.tipo === 'RM' || o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LT' || (o.tipo === 'OTRO' && o.rec.cuenta));
+// regla de Alvaro (13/12): cuenta el día que en el ANUAL tiene clave asignada (también F y RM), aunque luego se cambie por LZ, baja, etc.
+// si no hay anual cargado para ese día, se usa lo que hay ese día
+const trabajado = o => o.rec.anual ? !/^(D|DD|VB)$/.test(o.rec.anual) : (o.tipo === 'LIC' && o.k.cuenta) || (o.tipo === 'TURNO' || o.tipo === 'SC' || o.tipo === 'JT' || o.tipo === 'MIL' || o.tipo === 'F' || o.tipo === 'RM' || o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LT' || (o.tipo === 'OTRO' && o.rec.cuenta));
 
 /* ---------- descanso entre jornadas ---------- */
 let DESC_MAP = {};
@@ -207,7 +210,7 @@ function calcDescansos() {
         if (efectivo < DESCANSO_MIN) DESC_MAP[f] = { gap, efectivo, libres, desde: last.f, noCuenta: o.milEstado === 'librado' || last.librado, merma: efectivo >= DESCANSO_ABS ? DESCANSO_MIN - efectivo : DESCANSO_MIN - efectivo };
       }
       last = { f, fin: d0 + finM*60000, librado: o.milEstado === 'librado' }; libres = 0;
-    } else if (o.tipo === 'DESC' || o.tipo === 'VA' || o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LT' || (o.tipo === 'DD' && !o.ddPinchado)) libres++;
+    } else if (o.tipo === 'DESC' || o.tipo === 'VA' || (o.tipo === 'LIC' && o.codigo !== 'SA') || o.tipo === 'LZ' || o.tipo === 'DC' || o.tipo === 'LT' || (o.tipo === 'DD' && !o.ddPinchado)) libres++;
     else if (o.tipo === 'JT' || o.tipo === 'F' || o.tipo === 'RM' || o.tipo === 'VACIO' || o.tipo === 'OTRO') { last = null; libres = 0; }
   }
 }
@@ -259,7 +262,7 @@ function renderCal() {
   for (let i = 0; i < off; i++) h += '<div class="d out"></div>';
   for (let d = 1; d <= n; d++) {
     const f = `${mes.y}-${pad(mes.m+1)}-${pad(d)}`, o = resolver(f);
-    let code = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : ({DESC:'D',DD:'DD',VA:'VA',JT:'JT',VACIO:''}[o.tipo] ?? o.codigo);
+    let code = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : ({DESC:'D',DD:'DD',VA:o.k&&o.k.anterior?'VAA':'VA',JT:'JT',VACIO:''}[o.tipo] ?? o.codigo);
     let sub = horasTxt(o);
     if (o.mil && o.milEstado === 'librado') sub = 'librado';
     if (o.mil && o.milEstado === 'pendiente') sub = o.tarea ? o.tarea.pres+'\n¿?' : '';
@@ -286,8 +289,8 @@ function renderPrevia() {
   const o = resolver(sel), t = o.tarea, an = o.an, el = $('#previa');
   if (!sel.startsWith(`${mes.y}-${pad(mes.m+1)}`)) { el.innerHTML = ''; return; }
   let h = `<div class="card previa"><div class="ph"><div><b class="pd">${esc(fechaLarga(sel))}</b>${o.festivo?` <span class="chip fe">Festivo: ${esc(o.festivo)}</span>`:''}</div></div>`;
-  const titulo = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo] || 'Sin datos');
-  h += `<div class="pr"><span class="pc">${esc(titulo)}</span><span class="note">${esc(TIPO_TXT[o.tipo]||'')}${o.franja?' · '+FRANJA[o.franja]:''}${o.mil?' · '+esc(o.mil)+' '+esc(o.milEstado):''}${o.ddPinchado?' · DD pinchado':''}</span></div>`;
+  const titulo = o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (tipoTxt(o) || 'Sin datos');
+  h += `<div class="pr"><span class="pc">${esc(titulo)}</span><span class="note">${esc(tipoTxt(o)||'')}${o.franja?' · '+FRANJA[o.franja]:''}${o.mil?' · '+esc(o.mil)+' '+esc(o.milEstado):''}${o.ddPinchado?' · DD pinchado':''}</span></div>`;
   if (o.rec.origen === 'manual') { const c = S.cambios.filter(x => x.fecha === sel).pop(); h += `<p class="manp"><b>Cambiado a mano</b>${o.rec.anterior && o.rec.anterior.codigo ? ': antes tenías ' + esc(o.rec.anterior.codigo) : ''}${c ? ' · ' + esc(c.motivo) + (c.quien ? ' (' + esc(c.quien) + ')' : '') : ''}</p>`; }
   if (t && an) {
     const fila = (k, v) => `<div class="pf"><span>${k}</span><b>${v}</b></div>`;
@@ -328,13 +331,13 @@ function renderDia() { $('#v-dia').innerHTML = htmlDia(false); marcarAhora(); }
 function htmlDia(consulta) {
   const o = resolver(sel), r = o.rec, t = o.tarea, an = o.an;
   const g = graficoPara(sel);
-  let chips = `<span class="chip">${esc(TIPO_TXT[o.tipo]||o.tipo)}</span>`;
+  let chips = `<span class="chip">${esc(tipoTxt(o)||o.tipo)}</span>`;
   if (o.festivo) chips += ` <span class="chip fe">Festivo: ${esc(o.festivo)}</span>`;
   if (o.franja) chips += ` <span class="chip">${FRANJA[o.franja]}</span>`;
   if (r.origen && !consulta) chips += ` <span class="chip ${r.origen==='manual'?'man':''}">${esc({mensual:'Del mensual',asigna:'Del asigna',historico:'Cargado de la app anterior',anual:'Del anual',manual:'Cambiado a mano'+(r.anterior&&r.anterior.codigo?' (antes '+r.anterior.codigo+')':'')}[r.origen]||r.origen)}</span>`;
   if (o.mil) chips += ` <span class="chip ${o.milEstado==='librado'?'g':o.milEstado==='pinchado'?'r':'w'}">${esc(o.mil)} ${esc(o.milEstado)}${o.milAuto?' (automático)':''}</span>`;
   if (o.ddPinchado) chips += ` <span class="chip r">DD pinchado</span>`;
-  let h = `<div class="card"><div class="dhead"><h2>${esc(o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (TIPO_TXT[o.tipo]||'Sin datos'))}</h2><div>${chips}</div></div>`;
+  let h = `<div class="card"><div class="dhead"><h2>${esc(o.codigo && /^\d{4}$/.test(o.codigo) ? o.codigo : (tipoTxt(o)||'Sin datos'))}</h2><div>${chips}</div></div>`;
   if (o.tipo === 'TURNO' && t && t.dias) h += `<p class="note">Tarea de ${esc(t.dias)} · gráfico en vigor desde ${esc(g.vigor.split('-').reverse().join('/'))}</p>`;
   for (const f of o.flags.filter(x => !x.kpi)) h += `<p class="${f.c==='b'?'bad':'warn'}"><b>${esc(f.t)}</b></p>`;
   if (r.etiqueta && !t) h += `<p class="note">${esc(r.etiqueta)}</p>`;
@@ -398,14 +401,14 @@ function dlgConsulta(clave, fecha) {
   }
   const letra = tengo.festivo ? 'D' : LETRA[parseISO(f).getDay()];
   const avisoDia = t && t.dias && !t.dias.includes(letra) ? `<p class="warn">Ojo: la ${esc(c)} es una tarea de ${esc(t.dias)} y el ${esc(fechaCorta(f))} es ${tengo.festivo ? 'festivo (van claves de D)' : esc(letra)}.</p>` : '';
-  const ahora = tengo.codigo ? `<p class="note">Ese día tienes: <b>${esc(/^\d{4}$/.test(tengo.codigo) ? tengo.codigo : (TIPO_TXT[tengo.tipo] || tengo.codigo))}</b>${tengo.tarea ? ' (' + esc(tengo.tarea.pres) + '–' + esc(tengo.tarea.fin) + ')' : ''}. No se cambia nada.</p>` : '<p class="note">No se cambia nada en tu calendario.</p>';
+  const ahora = tengo.codigo ? `<p class="note">Ese día tienes: <b>${esc(/^\d{4}$/.test(tengo.codigo) ? tengo.codigo : (tipoTxt(tengo) || tengo.codigo))}</b>${tengo.tarea ? ' (' + esc(tengo.tarea.pres) + '–' + esc(tengo.tarea.fin) + ')' : ''}. No se cambia nada.</p>` : '<p class="note">No se cambia nada en tu calendario.</p>';
   $('#sh-in').innerHTML = `<h3>Clave ${esc(c)} · ${esc(fechaLarga(f).toLowerCase())}</h3>${ahora}${avisoDia}${sigTxt}<div class="consulta">${h}</div><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
   $('#sheet').classList.add('on');
   $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
 }
 
 function statsAnio(y) {
-  const s = { merma:0, mermas:[], excPrev:0, reclamar:0, trab:0, trabHoy:0, turnos:0, sc:0, jt:0, milTot:0, milLib:0, milPin:0, milPend:0, milTrab:0, ddTot:0, ddPin:0, va:0, lz:0, lza:0, dc:0, dca:0, lt:0, rm:0, f:0, desc:0, jornada:0, cond:0, exceso:0, excesos:[], sinDatos:0, alertas:0 };
+  const s = { merma:0, mermas:[], excPrev:0, reclamar:0, trab:0, trabHoy:0, turnos:0, sc:0, jt:0, milTot:0, milLib:0, milPin:0, milPend:0, milTrab:0, ddTot:0, ddPin:0, va:0, lic:0, lz:0, lza:0, dc:0, dca:0, lt:0, rm:0, f:0, desc:0, jornada:0, cond:0, exceso:0, excesos:[], sinDatos:0, alertas:0 };
   const hoy = iso(new Date());
   s.meses = new Set(Object.keys(S.dias).filter(f => f.startsWith(y)).map(f => f.slice(0,7))).size;
   for (const f of Object.keys(S.dias).filter(f => f.startsWith(y)).sort()) {
@@ -416,7 +419,7 @@ function statsAnio(y) {
     if (o.rec.ddOrig) { s.ddTot++; if (o.ddPinchado) s.ddPin++; }
     if (o.tipo === 'VA') s.va++; if (o.tipo === 'DESC') s.desc++;
     if (o.tipo === 'LZ') s[o.k.anterior?'lza':'lz']++; if (o.tipo === 'DC') s[o.k.anterior?'dca':'dc']++;
-    if (o.tipo === 'LT') s.lt++; if (o.tipo === 'RM') s.rm++; if (o.tipo === 'F') s.f++;
+    if (o.tipo === 'LIC') s.lic++; if (o.tipo === 'LT') s.lt++; if (o.tipo === 'RM') s.rm++; if (o.tipo === 'F') s.f++;
     if (o.an) { s.jornada += o.jornadaReal ?? o.an.jornada; s.cond += o.an.conduccionTotal; }
     if (o.exceso) { s.exceso += o.exceso; s.excesos.push([f, o.exceso]); }
     if (o.excesoPrevisto) s.excPrev += o.excesoPrevisto;
@@ -429,7 +432,7 @@ function statsAnio(y) {
 function renderRes() {
   const y = String(mes.y), s = statsAnio(y), dd = avisosDD(y);
   const deb = Math.max(0, s.trab - 215);
-  let h = `<div class="card"><label class="note">Días trabajados en ${y} (cuentan turnos, SC, JT, reservas 7mil/8mil aunque se libren, DD pinchados, formación, reconocimiento médico, y LZ, DC o LT porque no restan; no vacaciones). Cada día por encima de 215 te lo deben.</label>
+  let h = `<div class="card"><label class="note">Días trabajados en ${y} (cuenta cada día que en tu anual tiene clave asignada, también formación y RM, aunque luego lo cambies por LZ, una baja u otra licencia; sin anual cargado, cuenta lo que tengas ese día; no vacaciones ni descansos). Cada día por encima de 215 te lo deben.</label>
     <div class="big">${s.trab}<span style="font-size:.45em;color:var(--mute)"> / 215</span></div>
     <div class="prog"><i style="width:${Math.min(100,s.trab/215*100)}%"></i></div>
     <p class="note">Hay datos cargados de ${s.meses} mes${s.meses===1?'':'es'} de ${y}. Hasta hoy: <b>${s.trabHoy}</b>. ${deb ? `<b class="okc">Te deben ${deb} día${deb>1?'s':''}</b> por pasar de 215.` : `Faltan ${215 - s.trab} para llegar a 215 con lo que hay cargado.`}</p></div>`;
@@ -445,6 +448,7 @@ function renderRes() {
     <tr><td>Turnos con tarea</td><td class="n">${s.turnos}</td></tr>
     <tr><td>Reservas SC con clave</td><td class="n">${s.sc}</td></tr>
     <tr><td>Jornadas de transición</td><td class="n">${s.jt}</td></tr>
+    <tr><td>Otras licencias y bajas</td><td class="n">${s.lic}</td></tr>
     <tr><td>Formación (F)</td><td class="n">${s.f}</td></tr>
     <tr><td>Reconocimiento médico (RM)</td><td class="n">${s.rm}</td></tr>
     <tr><td>Licencia de traslado (LT)</td><td class="n">${s.lt}</td></tr>
@@ -534,20 +538,20 @@ function dlgCambiar() {
   const suger = Object.values(g.tareas).filter(t => t.dias.includes(letra)).map(t => t.clave).sort();
   const motivoDef = o.tipo === 'MIL' ? 'Pinchado en reserva' : o.tipo === 'DD' ? 'Pinchado en DD' : 'Programación';
   hoja(`<h3>Cambiar ${esc(fechaLarga(sel).toLowerCase())}</h3>
-    <label class="f" for="cc">Clave o código (4 cifras, 7xxx/8xxx, DD, VA, JT, LZ, DC, F, RM, LT, Descanso)</label>
+    <label class="f" for="cc">Clave o código (4 cifras, 7xxx/8xxx, Descanso, licencia o baja)</label>
     <input id="cc" type="text" value="${esc(o.codigo)}" autocomplete="off" autocapitalize="characters">
-    <div class="picks" id="pk">${['Descanso','DD','VA','JT','LZ','LZA','DC','DCA','F','RM','LT'].map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
+    <div class="picks" id="pk">${['Descanso','DD','VA','VAA','JT','LZ','LZA','DC','DCA','F','RM','LT',...Object.keys(E.LICS)].map(c=>`<button data-c="${c}"${E.LICS[c]?` title="${esc(E.LICS[c][0])}"`:''}>${c}</button>`).join('')}</div>
     <p class="note">Tareas de ${letra} en el gráfico:</p><div class="picks" id="pk2">${suger.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
     <label class="f" for="cm">Motivo</label><select id="cm">${['Programación','Cambio con compañero','Pinchado en reserva','Pinchado en DD','Corrección','Otro'].map(m=>`<option ${m===motivoDef?'selected':''}>${m}</option>`).join('')}</select>
     <label class="f" for="cq">Compañero (si es un cambio)</label><input id="cq" type="text" autocomplete="off">
     <p class="note" id="cinfo"></p>`, () => {
       let c = $('#cc').value.trim().toUpperCase();
       if (c === 'DESCANSO' || c === 'DESC') c = 'LIBR';
-      if (!/^(\d{4}|LIBR|DD|VA|V|JT|LZA?|DCA?|F|RM|LT)$/.test(c)) { $('#cinfo').innerHTML = '<span class="bad">Código no reconocido.</span>'; return false; }
+      if (!/^(\d{4}|LIBR|DD|VAA?|V|JT|LZA?|DCA?|F|RM|LT)$/.test(c) && !E.LICS[c]) { $('#cinfo').innerHTML = '<span class="bad">Código no reconocido.</span>'; return false; }
       if (/^[0-6]\d{3}$|^9\d{3}$/.test(c) && !graficoPara(sel).tareas[c]) { if (!confirmInline()) return false; }
       setCodigo(sel, c, $('#cm').value, $('#cq').value.trim());
     });
-  const info = () => { const c = $('#cc').value.trim().toUpperCase(), t = g.tareas[c]; $('#cinfo').textContent = t ? `${c}: ${t.pres}–${t.fin}, tarea de ${t.dias}` + (t.dias.includes(letra) ? '' : ` (ojo: hoy es ${letra})`) : /^[78]\d{3}$/.test(c) ? `Reserva desde las ${c.slice(1,3)}:00, ${c.slice(3)} h` : ''; };
+  const info = () => { const c = $('#cc').value.trim().toUpperCase(), t = g.tareas[c]; $('#cinfo').textContent = t ? `${c}: ${t.pres}–${t.fin}, tarea de ${t.dias}` + (t.dias.includes(letra) ? '' : ` (ojo: hoy es ${letra})`) : E.LICS[c] ? E.LICS[c][0] : c === 'VAA' ? 'Vacaciones anteriores' : /^[78]\d{3}$/.test(c) ? `Reserva desde las ${c.slice(1,3)}:00, ${c.slice(3)} h` : ''; };
   $('#cc').oninput = info; info();
   $('#sh-in').querySelectorAll('.picks button').forEach(b => b.onclick = () => { $('#cc').value = b.dataset.c; info(); });
 }
@@ -745,8 +749,8 @@ async function importarAnual(file) {
   let n = 0, sal = 0;
   for (const f of fechas) {
     const prev = S.dias[f] || {}, t = a.dias[f];
-    if (prev.origen === 'manual') { sal++; continue; }
-    const rec = { ...prev, origen: 'anual', origenDetalle: 'el anual', override: null, difiere: false, etiqueta: '' };
+    if (prev.codigo && prev.origen && prev.origen !== 'anual') { S.dias[f] = { ...prev, anual: t }; sal++; continue; } // manda lo que ya hay (mensual, asigna, a mano)
+    const rec = { ...prev, anual: t, origen: 'anual', origenDetalle: 'el anual', override: null, difiere: false, etiqueta: '' };
     delete rec.ddOrig; delete rec.milOrig;
     if (t === 'D') { rec.codigo = 'LIBR'; rec.etiqueta = 'Descanso'; }
     else if (t === 'DD') { rec.codigo = 'DD'; rec.ddOrig = true; }
@@ -757,7 +761,7 @@ async function importarAnual(file) {
     if (pinch.has(f)) { rec.ddOrig = true; log(`${fechaCorta(f)}: ${t} es un DD pinchado (al ciclo le falta un DD).`); }
     S.dias[f] = rec; n++;
   }
-  log(`Listo: ${n} días cargados del anual ${a.anio}${sal ? `; ${sal} no se tocaron porque los cambiaste a mano` : ''}.`);
+  log(`Listo: ${n} días cargados del anual ${a.anio}${sal ? `; en ${sal} ya tenías datos del mensual, el semanal o a mano y no los cambio (sí apunto lo del anual para contar los 215)` : ''}.`);
   Store.guardar(); renderDat();
 }
 

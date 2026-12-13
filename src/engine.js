@@ -8,6 +8,8 @@ const Engine = (() => {
   // tiempo relativo a la presentación (para turnos que pasan de medianoche)
   const rel = (t, base) => { let d = t - base; while (d < -60) d += 1440; return base + d; };
 
+  // licencias y bajas (lista de Alvaro, 13/12/2026): código → [nombre, cuenta como trabajado si no hay anual]
+  const LICS = { ACC:['Accidente',1], ENF:['Enfermo',1], DLA:['Descanso libre acuerdo',1], FS:['Formación sindical',1], HU:['Huelga',1], LF:['Licencia por fallecimiento',1], LM:['Licencia por matrimonio',1], LN:['Licencia por nacimiento',1], LS:['Licencia sindical',1], 'P/M':['Paternidad/maternidad',1], SA:['Sin asignar',1] };
   const LIMITE_CONDUCCION = 330, LIMITE_JORNADA = 433, MIN_REFRIGERIO = 45;
 
   /* ---------- Gráfico de tareas ---------- */
@@ -189,6 +191,8 @@ const Engine = (() => {
     if (c === 'F') return { tipo:'F' };
     if (/^G\d{1,3}$/.test(c)) return { tipo:'TURNO', clave:c, tarea:null };
     if (c === 'JT') return { tipo:'JT' };
+    if (c === 'VAA') return { tipo:'VA', anterior:true };
+    if (LICS[c]) return { tipo:'LIC', codigo:c, nombre:LICS[c][0], cuenta:!!LICS[c][1] };
     if (/^\d{4}$/.test(c)) {
       const t = grafico && grafico.tareas[c];
       if (t && t.segs.length === 1 && t.segs[0].tipo === 'SC') return { tipo:'SC', clave:c, tarea:t };
@@ -285,6 +289,6 @@ const Engine = (() => {
     return 'GB';
   }
 
-  return { ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, indiceTrenes, horasDe, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
+  return { LICS, ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, indiceTrenes, horasDe, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

@@ -47,7 +47,7 @@ main{max-width:720px;margin:0 auto;padding:12px max(3vw,10px)}
 .d .bar{position:absolute;left:0;right:0;bottom:0;height:4px;display:flex}
 .d .bar i{flex:1}
 .d.t-DESC{background:var(--desc)}.d.t-DD{background:var(--dd);border-style:dashed;border-color:var(--ok)}
-.d.t-VA{background:var(--va)}.d.t-LZ,.d.t-LT{background:light-dark(#f7e1e1,#3a1c1e)}.d.t-DC{background:light-dark(#f3e3d3,#33261a)}.d.t-RM,.d.t-F{background:light-dark(#e3ebf7,#1b2433)}.d.t-JT{background:var(--jt)}
+.d.t-VA{background:var(--va)}.d.t-LZ,.d.t-LT,.d.t-LIC{background:light-dark(#f7e1e1,#3a1c1e)}.d.t-DC{background:light-dark(#f3e3d3,#33261a)}.d.t-RM,.d.t-F{background:light-dark(#e3ebf7,#1b2433)}.d.t-JT{background:var(--jt)}
 .d.t-MIL,.d.t-SC{background:repeating-linear-gradient(135deg,var(--card) 0 6px,var(--mil) 6px 9px)}
 .d.t-MIL{border:2px solid var(--brand2)}
 .d .flag{position:absolute;bottom:6px;right:4px;font:700 11px Barlow;color:var(--warn)}
@@ -99,14 +99,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* formularios */
-label.f{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+label.f{display:block;font-size:14px;color:var(--mute);margin:16px 0 8px}
 input[type=text],input[type=time],input[type=date],input[type=search],input[type=tel],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:16px}
 textarea{min-height:70px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
 .sheet.on{display:flex}
 .sheet .in{background:var(--card);width:100%;max-width:720px;border-radius:20px 20px 0 0;padding:16px max(4vw,14px) calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 .sheet h3{font-size:26px;margin:0 0 6px}
-.picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
 .picks button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;padding:4px 10px;font:600 15px "Barlow Condensed"}
 .picks button.on{background:var(--brand);color:var(--onbrand)}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:12px 0 max(12px,env(safe-area-inset-bottom));z-index:6}
@@ -223,3 +223,6 @@ i.c-ok{background:var(--cok)}i.c-mer{background:var(--cmer)}i.c-no{background:va
 .c-txt{font-weight:700;margin:10px 0 0}
 .c-txt.c-ok{color:var(--cok)}.c-txt.c-mer{color:var(--cmer)}.c-txt.c-no{color:var(--cno)}
 
+
+/* foco de los campos: borde y halo suave en vez del contorno grueso pegado (v2.71) */
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 28%,transparent)}
