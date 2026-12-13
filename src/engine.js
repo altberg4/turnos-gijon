@@ -1,7 +1,7 @@
 /* Motor de turnos: parsers de PDF (a partir de items de texto de pdf.js) y cálculos. */
 const Engine = (() => {
   const ST = ['GB','OV','LA','EB','PR','AV','CU','CA','SE','RI','TR','SO','CV'];
-  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás',SE:'San Esteban',RI:'Ribadeo',TR:'Trubia',SO:'Soto de Luiña',CV:'Cadavéu'};
+  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás',SE:'San Esteban',RI:'Ribadeo',TR:'Trubia',SO:'Soto de Luiña',CV:'Cadavedo'};
   const toMin = s => { const [h,m] = s.split(':').map(Number); return h*60+m; };
   const fmt = m => { m = ((Math.round(m)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
   const dur = m => { const s = m<0?'-':''; m=Math.abs(Math.round(m)); return s+Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); };
@@ -70,7 +70,7 @@ const Engine = (() => {
       else if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || /\/\s*\//.test(s)) { tipo = 'SC'; tren = 'SC'; }
       else if (/^V/.test(tok)) { tipo = 'V'; tren = tok.replace(/^VJ?/,''); }
       let orig = sts[0]||'', dest = sts[sts.length-1]||'';
-      // en el PDF de Pravia "CA" vale para Candás (línea de Gijón) y para Cadavéu (línea de Ribadeo: trenes 718xx y taxis): Cadavéu pasa a CV
+      // en el PDF de Pravia "CA" vale para Candás (línea de Gijón) y para Cadavedo (línea de Ribadeo: trenes 718xx y taxis): Cadavedo pasa a CV
       if (/^718/.test(tren) || tren === 'TX') { if (orig === 'CA') orig = 'CV'; if (dest === 'CA') dest = 'CV'; }
       segs.push({ tipo, tren, orig, dest, dep: times[0], arr: times[1], nota, encender: idx===0 && enc>=3 });
     });
