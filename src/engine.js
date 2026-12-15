@@ -127,12 +127,16 @@ const Engine = (() => {
   }
   // fila gráfica del mensual -> tiempos, estaciones y etiquetas con su posición
   function reconstruir(zone, ax) {
-    const mins = zone.filter(i => /^\d\d$/.test(i.s)).sort((a,b)=>a.x-b.x);
+    // pdf.js junta a veces en un solo texto marcas que van muy pegadas ("26404357", "PRSESEPRSE"):
+    // se parten de dos en dos y a cada trozo se le da la x de sus letras dentro del texto
+    const trozos = (i, re) => {
+      const cw = i.w / i.s.length, out = [];
+      for (const m of i.s.matchAll(re)) out.push({ s: m[0], x: i.x + cw*(m.index + 1), w: cw*2 });
+      return out;
+    };
+    const mins = zone.filter(i => /^\d\d$/.test(i.s) || (/^\d\d(\s*\d\d)+$/.test(i.s) && i.s.match(/\d\d/g).every(m => +m < 60))).flatMap(i => i.s.length === 2 ? [i] : trozos(i, /\d\d/g).map(t => ({ s: t.s, x: t.x - t.w/2, w: t.w }))).sort((a,b)=>a.x-b.x);
     const sts = [];
-    for (const i of zone.filter(i => /^(GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO)+$/.test(i.s))) {
-      const parts = i.s.match(/.{2}/g), w = i.w/parts.length;
-      parts.forEach((p, k) => sts.push({ s: p, x: i.x + w*k + w/2 }));
-    }
+    for (const i of zone.filter(i => /^((GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO)\s*)+$/.test(i.s))) sts.push(...trozos(i, /GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO/g).map(t => ({ s: t.s, x: t.x })));
     sts.sort((a,b)=>a.x-b.x);
     const labs = zone.filter(i => /^(V?\d{5}(\/\d\*?)?\*?|SC|AC|V\d{0,4})$/.test(i.s)).map(i => ({ s: i.s, x: i.x + i.w/2 })).sort((a,b)=>a.x-b.x);
     if (!mins.length) return null;
@@ -218,7 +222,7 @@ const Engine = (() => {
     const a = horasDe(tarea), b = rec.tiempos;
     const cruza = toMin(tarea.fin) < toMin(tarea.pres);
     if (cruza && b.length === a.length - 1 && a.slice(0,-1).join() === b.join()) return false;
-    const trenes = tarea.segs.filter(s => s.tipo==='T'||s.tipo==='V').map(s => s.tren);
+    const trenes = trenesSeguidos(tarea);
     const labs = rec.etiquetas.filter(l => /\d{5}/.test(l));
     // mismos trenes, misma presentación y mismo fin: es el mismo turno aunque alguna marca de minutos se lea mal
     // (llegada y salida casi juntas en la misma estación, p. ej. 18|23 en Gijón)
@@ -227,6 +231,13 @@ const Engine = (() => {
     if (a.join() !== b.join()) return true;
     if (labs.length === trenes.length) return labs.some((l,i) => !trenesCand(l).includes(trenes[i]));
     return false;
+  }
+  // números de tren de la tarea; el mismo tren en tramos seguidos (70509 SE→PR y PR→OV) cuenta una vez,
+  // porque en el mensual sale como una sola barra
+  function trenesSeguidos(t) {
+    const r = [];
+    for (const s of t.segs) if (s.tipo === 'T' || s.tipo === 'V') { if (r[r.length-1] !== s.tren) r.push(s.tren); }
+    return r;
   }
   // segmentos a partir del mensual (cuando el día no coincide con el gráfico)
   // idx: tren -> tramos del gráfico con ese número (primero los de la propia clave)
@@ -251,6 +262,14 @@ const Engine = (() => {
         const g = cands.find(c => hay.has(c.dep) && hay.has(c.arr)) || cands.find(c => hay.has(c.dep) || hay.has(c.arr));
         if (!g) { ok = false; break; }
         segs.push({ tipo: v ? 'V' : 'T', tren: g.tren, orig: g.orig, dest: g.dest, dep: g.dep, arr: g.arr, nota: '', encender: false });
+        // el mismo tren sigue en otro tramo (pasa por una estación sin que se vea la hora en el mensual)
+        let u = g;
+        for (let n = 0; n < 4 && !hay.has(u.arr); n++) {
+          const c = cands.find(c => c !== u && c.tren === u.tren && c.orig === u.dest && toMin(c.dep) >= toMin(u.arr) && toMin(c.dep) - toMin(u.arr) <= 15);
+          if (!c) break;
+          segs.push({ tipo: v ? 'V' : 'T', tren: c.tren, orig: c.orig, dest: c.dest, dep: c.dep, arr: c.arr, nota: '', encender: false });
+          u = c;
+        }
       }
       if (ok && segs.some(s => s.tren)) {
         for (let i = 0; i < segs.length; i++) if (!segs[i].tren) {
@@ -259,7 +278,7 @@ const Engine = (() => {
         }
         const pres = rec.tiempos[0], fin = rec.tiempos[rec.tiempos.length-1];
         const enOrden = segs.every((s,i) => i === 0 || toMin(s.dep) >= toMin(segs[i-1].arr) - 1 || toMin(s.dep) < 180);
-        if (enOrden) return { pres, fin, segs, origen: 'mensual' };
+        if (enOrden) return { pres, fin, segs, origen: 'mensual', lect: 2 };
       }
     }
     const T = rec.tiempos.map((t,i)=>({t, x: rec.tx[i]}));
@@ -278,7 +297,7 @@ const Engine = (() => {
       segs.push({ tipo, tren, orig: o ? o.s : '', dest: de ? de.s : '', dep: d.t, arr: a.t, nota: '', encender: false, _li: li });
     }
     segs.forEach(s => delete s._li);
-    return { pres: pres.t, fin: fin.t, segs, origen: 'mensual' };
+    return { pres: pres.t, fin: fin.t, segs, origen: 'mensual', lect: 2 };
   }
 
   function linea(seg) {
@@ -289,6 +308,6 @@ const Engine = (() => {
     return 'GB';
   }
 
-  return { LICS, ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, indiceTrenes, horasDe, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
+  return { LICS, ST, ST_NAME, toMin, fmt, dur, parseGrafico, parseMensual, analizar, clasificar, tareaMil, difiere, tareaDesdeMensual, indiceTrenes, horasDe, trenesSeguidos, trenesCand, linea, LIMITE_CONDUCCION, LIMITE_JORNADA, MIN_REFRIGERIO, axisFor };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

@@ -27,7 +27,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.72';
+const VERSION = '2.73';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -45,7 +45,17 @@ function revisarDifiere() {
   for (const [f, r] of Object.entries(S.dias || {})) {
     if (!r || !r.override || !r.difiere) continue;
     const t = graficoPara(f).tareas[r.codigo];
-    try { if (t && E.horasDe(t).join() === E.horasDe(r.override).join()) { r.override = null; r.difiere = false; n++; } } catch {}
+    try {
+      if (t && E.horasDe(t).join() === E.horasDe(r.override).join()) { r.override = null; r.difiere = false; n++; continue; }
+      // v2.73: días del mensual leídos de menos (marcas de minutos juntas): misma presentación y fin,
+      // sus trenes salen en el gráfico en el mismo orden y todas sus horas están en el gráfico -> es la misma tarea
+      const o = r.override;
+      if (t && o.origen === 'mensual' && !o.lect && o.pres === t.pres && o.fin === t.fin) {
+        const hs = new Set(E.horasDe(t)), tg = E.trenesSeguidos(t), to = E.trenesSeguidos(o);
+        let j = 0; for (const x of tg) if (x === to[j]) j++;
+        if (j === to.length && o.segs.every(s => s.tipo === 'AC' || s.tipo === 'SC' || (hs.has(s.dep) && hs.has(s.arr)))) { r.override = null; r.difiere = false; n++; }
+      }
+    } catch {}
   }
   return n;
 }
