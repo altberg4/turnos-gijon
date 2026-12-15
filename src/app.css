@@ -257,6 +257,17 @@ html[data-v2] .d.man::after{border-width:0 12px 12px 0}
 html[data-v2] .d .flag{bottom:auto;top:3px;left:5px;font-size:10px}
 html[data-v2] .leg{display:none}
 @media(max-width:420px){html[data-v2] .d{min-height:80px}html[data-v2] .d .c{font-size:19px}html[data-v2] .d .h{font-size:11px}}
+/* v2.75: proporciones y letra como la app de Xcode (SF redondeada, casillas más bajas) */
+html[data-v2]{--v2f:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif}
+html[data-v2] .wk{font-family:var(--v2f);font-weight:600}
+html[data-v2] .d{min-height:74px;padding-bottom:8px;border-radius:13px}
+html[data-v2] .d .n{font:600 12px/1.25 var(--v2f);padding:3px 0}
+html[data-v2] .d .c{font:700 17px/1.05 var(--v2f);letter-spacing:-.2px;margin:5px 0 1px;font-variant-numeric:tabular-nums}
+html[data-v2] .d .h{font:500 10.5px/1.25 var(--v2f);font-variant-numeric:tabular-nums;letter-spacing:0}
+html[data-v2] .d.t-DESC .c,html[data-v2] .d.t-DD .c{font:600 20px/1 var(--v2f)}
+html[data-v2] .previa,html[data-v2] .previa .pd,html[data-v2] .previa .pc,html[data-v2] .pf{font-family:var(--v2f)}
+@media(max-width:420px){html[data-v2] .d{min-height:76px}html[data-v2] .d .c{font-size:18.5px}html[data-v2] .d .h{font-size:10.5px}}
+html[data-v2] .d.t-MIL .c,html[data-v2] .d.t-SC .c{font-size:15.5px;letter-spacing:-.4px}
 /* selector V1/V2 */
 .seg2{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
 .seg2 button{border:0;background:none;min-width:52px;height:34px;border-radius:999px;font:700 15px "Barlow Condensed";color:var(--mute)}
