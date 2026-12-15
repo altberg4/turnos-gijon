@@ -710,7 +710,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.75';
+const VERSION = '2.76';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1184,7 +1184,7 @@ function renderDat() {
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += renderContactos();
-  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button>${SOLO ? '' : `<div class="swrow"><span>Diseño</span><span class="seg2">${['v1','v2'].map(v => `<button class="${(S.perfil.diseno || 'v1') === v ? 'on' : ''}" data-a="diseno" data-v="${v}" aria-pressed="${(S.perfil.diseno || 'v1') === v}">${v.toUpperCase()}</button>`).join('')}</span></div>`}<div class="swrow"><span>Transparencia</span><button class="sw ${S.perfil.cristal === false ? '' : 'on'}" data-a="cristal" role="switch" aria-checked="${S.perfil.cristal === false ? 'false' : 'true'}" aria-label="Transparencia"><i></i></button></div></div>`;
+  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button>${`<div class="swrow"><span>Diseño</span><span class="seg2">${['v1','v2'].map(v => `<button class="${(S.perfil.diseno || 'v1') === v ? 'on' : ''}" data-a="diseno" data-v="${v}" aria-pressed="${(S.perfil.diseno || 'v1') === v}">${v.toUpperCase()}</button>`).join('')}</span></div>`}<div class="swrow"><span>Transparencia</span><button class="sw ${S.perfil.cristal === false ? '' : 'on'}" data-a="cristal" role="switch" aria-checked="${S.perfil.cristal === false ? 'false' : 'true'}" aria-label="Transparencia"><i></i></button></div></div>`;
   h += `<div class="card" id="exp"></div>`;
   h += `<div class="card"><h3>Gráficos de tareas · ${esc(resNom())}</h3>${gs.length ? '' : `<p class="warn">Todavía no hay ningún cuadro de tareas de ${esc(resNom())}. Súbelo con "Gráfico de tareas nuevo (PDF)" en Importar.</p>`}<table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
@@ -2072,11 +2072,11 @@ document.addEventListener('change', e => {
 });
 
 window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
-/* diseño V1 (el de siempre) o V2 (casillas tipo ficha); la V2 solo se ofrece en la app de Claude */
-const esV2 = () => !SOLO && S.perfil.diseno === 'v2';
+/* diseño V1 (el de siempre) o V2 (casillas tipo ficha), en las dos apps (V1 por defecto) */
+const esV2 = () => S.perfil.diseno === 'v2';
 function aplicarDiseno() {
   if (esV2()) document.documentElement.dataset.v2 = '1'; else delete document.documentElement.dataset.v2;
-  try { if (!SOLO) localStorage.setItem('turnos-diseno', S.perfil.diseno || 'v1'); } catch {}
+  try { localStorage.setItem('turnos-diseno', S.perfil.diseno || 'v1'); } catch {}
 }
 function aplicarCristal(on) {
   if (on === false) delete document.documentElement.dataset.glass; else document.documentElement.dataset.glass = '1';
@@ -2088,7 +2088,7 @@ function aplicarTema(t) {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? '#c9b9df' : '#3b1235';
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
-try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (!SOLO && localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
+try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
 Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); });
 }
 
