@@ -238,6 +238,41 @@ i.c-ok{background:var(--cok)}i.c-mer{background:var(--cmer)}i.c-no{background:va
 /* foco de los campos: borde y halo suave en vez del contorno grueso pegado (v2.71) */
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 28%,transparent)}
 
+/* ===== Diseño V2 (casillas tipo ficha; solo app de Claude, Datos > Apariencia > Diseño) ===== */
+:root[data-v2]{--v2cell:light-dark(#f7f4f8,#1d1a20);--v2head:light-dark(#e4dfe8,#2e2a33);
+--v2M:light-dark(#cfdcea,#2b3a4b);--v2I:light-dark(#ece0b4,#4a4428);--v2T:light-dark(#cfe5d2,#2c4733);
+--v2desc:light-dark(#efe2d6,#3a2c24);--v2deschd:light-dark(#e3d1c1,#4a382d);--v2dtx:light-dark(#b86a2c,#e59a5c);
+--v2mil:light-dark(#9c7cd0,#b08ee6);--v2fest:light-dark(#d0363e,#ff6b6b)}
+html[data-v2] .cal{gap:6px}
+html[data-v2] .d{min-height:86px;padding:0 0 9px;border-radius:14px;border:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));background:var(--v2cell);align-items:stretch;gap:0;box-shadow:none}
+html[data-v2] .d .n{justify-content:center;background:var(--v2head);padding:3px 0 2px;font:600 13px/1.2 Barlow;color:var(--ink);opacity:.95}
+html[data-v2] .d .n b{background:none!important;box-shadow:none!important;color:inherit;min-width:0;height:auto;padding:0;margin:0}
+html[data-v2] .d.f-M .n{background:var(--v2M)}html[data-v2] .d.f-I .n{background:var(--v2I)}html[data-v2] .d.f-T .n{background:var(--v2T)}
+html[data-v2] .d.fest .n b{color:var(--v2fest)!important}
+html[data-v2] .d.hoy .n b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+html[data-v2] .d>.fr{display:none}
+html[data-v2] .d .c{font:700 21px/1 "Barlow Condensed";margin:7px 0 2px;letter-spacing:.2px}
+html[data-v2] .d .h{font:500 12px/1.2 "Barlow Condensed";color:var(--mute);margin:0;letter-spacing:.3px}
+html[data-v2] .d .bar{left:7px;right:7px;bottom:4px;height:3px;gap:3px;background:none}
+html[data-v2] .d .bar i{border-radius:2px}
+html[data-v2] .d.t-DESC,html[data-v2] .d.t-DD{background:var(--v2desc);border:1px solid light-dark(rgba(0,0,0,.06),rgba(255,255,255,.06))}
+html[data-v2] .d.t-DD{border-style:dashed;border-color:var(--v2dtx)}
+html[data-v2] .d.t-DESC .n,html[data-v2] .d.t-DD .n{background:var(--v2deschd)}
+html[data-v2] .d.t-DESC .c,html[data-v2] .d.t-DD .c{color:var(--v2dtx);font-size:24px;margin:auto 0;font-weight:600}
+html[data-v2] .d.t-MIL,html[data-v2] .d.t-SC{background:repeating-linear-gradient(135deg,var(--v2cell) 0 6px,light-dark(#e8e1ee,#2a2530) 6px 10px)}
+html[data-v2] .d.t-MIL{border:2px solid var(--v2mil)}
+html[data-v2] .d.t-MIL .n{background:var(--v2head)}
+html[data-v2] .d.sel{border:2px solid var(--v2mil);box-shadow:0 0 0 2px color-mix(in srgb,var(--v2mil) 35%,transparent),0 4px 14px color-mix(in srgb,var(--v2mil) 25%,transparent)}
+html[data-v2] .d.man{border-color:var(--acc);border-width:2px}
+html[data-v2] .d.man::after{border-width:0 12px 12px 0}
+html[data-v2] .d .flag{bottom:auto;top:3px;left:5px;font-size:10px}
+html[data-v2] .leg{display:none}
+@media(max-width:420px){html[data-v2] .d{min-height:80px}html[data-v2] .d .c{font-size:19px}html[data-v2] .d .h{font-size:11px}}
+/* selector V1/V2 */
+.seg2{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.seg2 button{border:0;background:none;min-width:52px;height:34px;border-radius:999px;font:700 15px "Barlow Condensed";color:var(--mute)}
+.seg2 button.on{background:var(--brand);color:var(--onbrand)}
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -664,7 +699,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.73';
+const VERSION = '2.74';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -917,7 +952,9 @@ function renderCal() {
     let bar = '';
     if (o.tarea && o.tipo === 'TURNO') bar = '<span class="bar">' + o.tarea.segs.filter(s=>s.tipo==='T').map(s => `<i style="background:${COLOR[E.linea(s)]}"></i>`).join('') + '</span>';
     const fl = o.flags.find(x=>x.c==='b') ? '<span class="flag b">!</span>' : o.descanso ? '<span class="flag">z</span>' : o.rec.difiere ? '<span class="flag">≠</span>' : o.flags.some(x=>!x.menor) ? '<span class="flag">!</span>' : (o.ddPinchado ? '<span class="flag b">P</span>' : '');
-    const cls = ['d','t-'+o.tipo, f===hoy?'hoy':'', f===sel?'sel':'', o.festivo?'fest':'', o.rec.origen==='manual'?'man':''].join(' ');
+    const cls = ['d','t-'+o.tipo, f===hoy?'hoy':'', f===sel?'sel':'', o.festivo?'fest':'', o.rec.origen==='manual'?'man':'', o.franja?'f-'+o.franja:''].join(' ');
+    // diseño V2 (solo en la app de Claude): clave sin la cifra de la residencia (3408 -> 408), menos los 7mil
+    if (esV2() && /^[1-6]\d{3}$/.test(code)) code = code.slice(1);
     const fr = o.franja ? `<i class="fr fr-${o.franja}" title="${FRANJA[o.franja]}">${o.franja}</i>` : '';
     h += `<button class="${cls}" data-f="${f}" aria-label="${esc(fechaLarga(f)+' '+code+(o.festivo?' festivo':''))}" aria-pressed="${f===sel}"><span class="n"><b>${d}</b></span>${fr}<span class="c">${esc(code)}</span><span class="h">${esc(sub)}</span>${bar}${fl}</button>`;
   }
@@ -1136,7 +1173,7 @@ function renderDat() {
     <label class="btn">Gráfico de tareas nuevo (PDF)<input type="file" accept="application/pdf" id="f-gra" hidden></label></div>
     <div class="prog" id="pr" hidden><i></i></div><div class="log" id="log" ${logTxt?'':'hidden'}>${esc(logTxt)}</div></div>`;
   h += renderContactos();
-  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button><div class="swrow"><span>Transparencia</span><button class="sw ${S.perfil.cristal === false ? '' : 'on'}" data-a="cristal" role="switch" aria-checked="${S.perfil.cristal === false ? 'false' : 'true'}" aria-label="Transparencia"><i></i></button></div></div>`;
+  h += `<div class="card"><h3>Apariencia</h3><button class="tema" data-a="tema" aria-label="${S.perfil.tema === 'pastel' ? 'Cambiar a modo morado' : 'Cambiar a modo claro'}"><span class="${S.perfil.tema === 'pastel' ? 'on' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span><span class="${S.perfil.tema === 'pastel' ? '' : 'on'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button>${SOLO ? '' : `<div class="swrow"><span>Diseño</span><span class="seg2">${['v1','v2'].map(v => `<button class="${(S.perfil.diseno || 'v1') === v ? 'on' : ''}" data-a="diseno" data-v="${v}" aria-pressed="${(S.perfil.diseno || 'v1') === v}">${v.toUpperCase()}</button>`).join('')}</span></div>`}<div class="swrow"><span>Transparencia</span><button class="sw ${S.perfil.cristal === false ? '' : 'on'}" data-a="cristal" role="switch" aria-checked="${S.perfil.cristal === false ? 'false' : 'true'}" aria-label="Transparencia"><i></i></button></div></div>`;
   h += `<div class="card" id="exp"></div>`;
   h += `<div class="card"><h3>Gráficos de tareas · ${esc(resNom())}</h3>${gs.length ? '' : `<p class="warn">Todavía no hay ningún cuadro de tareas de ${esc(resNom())}. Súbelo con "Gráfico de tareas nuevo (PDF)" en Importar.</p>`}<table><thead><tr><th>En vigor desde</th><th>Nombre</th><th class="n">Tareas</th><th></th></tr></thead><tbody>` +
     gs.map(g => `<tr><td>${esc(g.vigor.split('-').reverse().join('/'))}</td><td>${esc(g.titulo||'')}${g.base?' <span class="note">(incluido)</span>':g.compartido?' <span class="note">(para todos)</span>':' <span class="note">(solo tú)</span>'}</td><td class="n">${Object.keys(g.tareas).length}</td><td>${g.base || (g.compartido && !Store.puedeCompartir)?'':`<button class="btn s" data-a="borrag" data-v="${esc(g.vigor)}">Quitar</button>`}</td></tr>`).join('') +
@@ -1333,7 +1370,7 @@ async function cargarCopia(file) {
     S.perfil = { ...S.perfil, ...(d.perfil || {}) }; S.dias = d.dias; S.cambios = d.cambios || [];
     if (d.contactos) S.contactos = d.contactos; if (d.residencia) S.residencia = d.residencia; if (d.semanalesVistos) S.semanalesVistos = d.semanalesVistos;
     const vig = new Set((S.graficos || []).map(g => resDe(g) + g.vigor)); let ng = 0; for (const g of d.graficos || []) if (g && g.vigor && g.tareas && !vig.has(resDe(g) + g.vigor)) { S.graficos.push(g); ng++; } if (ng) Store.guardar(['graficos']);
-    if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal);
+    if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno();
   });
   const ok = $('#sh-ok'); if (ok) ok.textContent = 'Cargar copia';
 }
@@ -1751,6 +1788,7 @@ document.addEventListener('click', async e => {
   if (a === 'cambiar') dlgCambiar();
   if (a === 'residencia') dlgResidencia();
   if (a === 'consulta') dlgConsulta($('#qcl').value, $('#qfe').value || sel);
+  if (a === 'diseno') { S.perfil = { ...S.perfil, diseno: t.dataset.v }; aplicarDiseno(); Store.guardar(); render(); return; }
   if (a === 'cristal') { S.perfil = { ...S.perfil, cristal: S.perfil.cristal === false }; aplicarCristal(S.perfil.cristal); Store.guardar(); render(); }
   if (a === 'tema') { S.perfil = { ...S.perfil, tema: S.perfil.tema === 'pastel' ? '' : 'pastel' }; aplicarTema(S.perfil.tema); Store.guardar(); render(); }
   if (a === 'finreal') dlgFinReal();
@@ -2023,6 +2061,12 @@ document.addEventListener('change', e => {
 });
 
 window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
+/* diseño V1 (el de siempre) o V2 (casillas tipo ficha); la V2 solo se ofrece en la app de Claude */
+const esV2 = () => !SOLO && S.perfil.diseno === 'v2';
+function aplicarDiseno() {
+  if (esV2()) document.documentElement.dataset.v2 = '1'; else delete document.documentElement.dataset.v2;
+  try { if (!SOLO) localStorage.setItem('turnos-diseno', S.perfil.diseno || 'v1'); } catch {}
+}
 function aplicarCristal(on) {
   if (on === false) delete document.documentElement.dataset.glass; else document.documentElement.dataset.glass = '1';
   try { localStorage.setItem('turnos-cristal', on === false ? '0' : '1'); } catch {}
@@ -2033,8 +2077,8 @@ function aplicarTema(t) {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? '#c9b9df' : '#3b1235';
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
-try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); } catch {}
-Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); });
+try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (!SOLO && localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
+Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); });
 }
 
 </script>
