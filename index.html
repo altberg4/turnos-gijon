@@ -284,6 +284,14 @@ html[data-v2] .d.t-MIL .c,html[data-v2] .d.t-SC .c{font-size:15.5px;letter-spaci
 .seg2 button{border:0;background:none;min-width:52px;height:34px;border-radius:999px;font:700 15px "Barlow Condensed";color:var(--mute)}
 .seg2 button.on{background:var(--brand);color:var(--onbrand)}
 
+/* v2.77: los 7mil con borde turquesa (V1 y V2), para no confundirlos con el día seleccionado */
+:root{--mil7:light-dark(#1f93a6,#3fb6c9)}
+:root[data-tema=pastel]{--mil7:#2a9aad}
+.d.t-MIL,html[data-v2] .d.t-MIL{border:2px solid var(--mil7)}
+.d.t-MIL.sel{box-shadow:0 0 0 3px var(--brand2) inset}
+html[data-v2] .d.t-MIL.sel{border-color:var(--v2mil)}
+.d.t-MIL.man,html[data-v2] .d.t-MIL.man{border-color:var(--acc)}
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -710,7 +718,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.76';
+const VERSION = '2.77';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
