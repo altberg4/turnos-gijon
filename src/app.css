@@ -272,3 +272,11 @@ html[data-v2] .d.t-MIL .c,html[data-v2] .d.t-SC .c{font-size:15.5px;letter-spaci
 .seg2{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
 .seg2 button{border:0;background:none;min-width:52px;height:34px;border-radius:999px;font:700 15px "Barlow Condensed";color:var(--mute)}
 .seg2 button.on{background:var(--brand);color:var(--onbrand)}
+
+/* v2.77: los 7mil con borde turquesa (V1 y V2), para no confundirlos con el día seleccionado */
+:root{--mil7:light-dark(#1f93a6,#3fb6c9)}
+:root[data-tema=pastel]{--mil7:#2a9aad}
+.d.t-MIL,html[data-v2] .d.t-MIL{border:2px solid var(--mil7)}
+.d.t-MIL.sel{box-shadow:0 0 0 3px var(--brand2) inset}
+html[data-v2] .d.t-MIL.sel{border-color:var(--v2mil)}
+.d.t-MIL.man,html[data-v2] .d.t-MIL.man{border-color:var(--acc)}
