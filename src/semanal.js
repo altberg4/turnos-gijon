@@ -55,7 +55,9 @@ async function recibirSemanal(silencioso) {
 }
 /* publicar (versión de Claude): guarda la tabla cifrada en compartido/semanal; una tarea la copia a GitHub */
 async function publicarSemanal(nombre, fechas, filas) {
-  if (SOLO || !Store.db || !Store.puedeCompartir) return;
+  // v2.79: ya no depende de canEdit (en el iPhone a veces dice que no y el semanal no se enviaba sin avisar);
+  // si no hay permiso, la escritura falla y se avisa en el registro
+  if (SOLO || !Store.db) return;
   if (!S.perfil.grupo) { log('Para que les llegue a tus compañeros, pon la contraseña de grupo en tu perfil y vuelve a cargar el semanal.'); return; }
   const id = fechas.length ? fechas[0] + '_' + fechas[fechas.length - 1] : nombre;
   const fmt = f => f.split('-').reverse().slice(0, 2).join('/');

@@ -27,7 +27,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.78';
+const VERSION = '2.79';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -814,16 +814,21 @@ async function importarAsigna(file) {
   }
   let lim = 3;
   try { const L = await sample.limits(); if (L && L.images === false) { log('Aquí no se pueden enviar imágenes a Claude. Pon la clave a mano con "Cambiar turno".'); return; } if (L && typeof L.maxImages === 'number') lim = Math.max(1, Math.min(4, L.maxImages)); } catch {}
-  const encontrados = {}, fechasVistas = new Set(), todas = [];
-  for (let i = 0; i < imgs.length; i += lim) {
+  // v2.79: una página por petición (con varias, Claude se saltaba páginas enteras); 3 a la vez y, si una
+  // página vuelve sin filas, se repite una vez
+  lim = 1;
+  const encontrados = {}, fechasVistas = new Set(), todas = [], vacias = [];
+  const leerPag = async (i, intento) => {
     const lote = imgs.slice(i, i + lim);
-    log(`Leyendo páginas ${i+1}–${i+lote.length}…`);
+    log(`Leyendo página ${i+1}${intento ? ' (otra vez)' : ''}…`);
     const prompt = `Son páginas escaneadas de una "Asignación de fecha" de Renfe (residencia Gijón). Cada página tiene arriba "Asignación de fecha DD-MM-YYYY" y filas: a la izquierda la clave (4 cifras), encima de la barra el nombre del maquinista y un número de teléfono de 6 cifras. El eje superior va de 00 a 24 h. En cada fila hay trayectos: número de tren encima de la barra (V delante = viaje de viajero, también dibujado con trama xxxx), siglas de estación en los extremos (GB, OV, LA, EB, PR, AV, CU, CA) y debajo los minutos; la hora se deduce por la posición en el eje. La primera cifra de minutos es la presentación y la última la finalización. AC = actividad complementaria (rayado), SC = reserva (línea de barras inclinadas).
 Busca SOLO la fila de: nombre "${S.perfil.nombre}" (el orden de nombre y apellidos puede variar).
 Responde únicamente JSON: {"fechas":["YYYY-MM-DD", ...todas las fechas de cabecera de estas páginas], "filas":[{"fecha":"YYYY-MM-DD","clave":"3345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]}. Si la persona no aparece en estas páginas, "filas" va vacío.
 Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos los maquinistas, también la suya), con su horario y trayectos leídos igual que arriba: [{"fecha":"YYYY-MM-DD","clave":"3345","nombre":"APELLIDOS, NOMBRE","telefono":"912345","presentacion":"HH:MM","finalizacion":"HH:MM","trayectos":[{"tipo":"T|V|AC|SC","tren":"70220","orig":"GB","dest":"AV","salida":"HH:MM","llegada":"HH:MM"}]}]. Omite las filas sin nombre (claves sin asignar). Respuesta completa: {"fechas":[...],"filas":[...],"todas":[...]}. No inventes datos; si un número no se lee, pon "?".`;
     try {
       const res = await sample.json(prompt, { images: lote, modelTier: 'complex' });
+      if (!(res.todas || []).length && !intento) return leerPag(i, 1);
+      if (!(res.todas || []).length) vacias.push(i + 1);
       (res.fechas || []).forEach(f => fechasVistas.add(f));
       for (const fl of (res.filas || [])) if (fl && fl.fecha && fl.clave) encontrados[fl.fecha] = fl;
       for (const fl of (res.todas || [])) if (fl && fl.fecha && fl.clave && fl.nombre) {
@@ -834,12 +839,17 @@ Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos lo
         todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre), telefono: /^0*$/.test(String(fl.telefono || '')) ? '' : String(fl.telefono), ...(ov && !igual ? { ov } : {}) });
       }
     } catch (e) {
-      log('No he podido leer estas páginas (' + (e && (e.code || e.message) || 'error') + ').');
-      if (e && e.code === 'not_granted') return;
-      if (e && e.code === 'rate_limited') { log('Demasiadas peticiones; prueba más tarde.'); break; }
+      if (!intento && !(e && (e.code === 'not_granted'))) { await new Promise(r => setTimeout(r, 1500)); return leerPag(i, 1); }
+      log(`No he podido leer la página ${i+1} (` + (e && (e.code || e.message) || 'error') + ').'); vacias.push(i + 1);
+      if (e && e.code === 'not_granted') throw e;
     }
-    prog(0.3 + (i + lote.length) / imgs.length * 0.7);
-  }
+    hechas++; prog(0.3 + hechas / imgs.length * 0.7);
+  };
+  let hechas = 0, sig = 0;
+  try { await Promise.all([0, 1, 2].map(async () => { while (sig < imgs.length) { const i = sig++; await leerPag(i, 0); } })); } catch { return; }
+  if (vacias.length) log(`Ojo: no he sacado ninguna fila de la${vacias.length > 1 ? 's páginas' : ' página'} ${vacias.join(', ')}. Si faltan compañeros en Residencia, vuelve a cargar el semanal o pásamelo por el chat.`);
+  const porDia = {}; for (const fl of todas) porDia[fl.fecha] = (porDia[fl.fecha] || 0) + 1;
+  log('Filas leídas por día: ' + [...fechasVistas].sort().map(f => f.slice(8,10) + '/' + f.slice(5,7) + ' ' + (porDia[f] || 0)).join(' · '));
   aplicarAsigna(encontrados, fechasVistas, 'el asigna');
   guardarContactos(todas); guardarResidencia(todas);
   if (todas.length) publicarSemanal(file.name, [...fechasVistas].sort(), todas).catch(e => log('No se pudo dejar el semanal para los compañeros (' + (e && (e.code || e.message) || 'error') + ').'));
