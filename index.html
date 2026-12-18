@@ -292,6 +292,31 @@ html[data-v2] .d.t-MIL .c,html[data-v2] .d.t-SC .c{font-size:15.5px;letter-spaci
 html[data-v2] .d.t-MIL.sel{border-color:var(--v2mil)}
 .d.t-MIL.man,html[data-v2] .d.t-MIL.man{border-color:var(--acc)}
 
+/* v2.78: animaciones (estilo B "Viva", elegido por Alvaro) y rebote al llegar arriba o abajo */
+html,body{overscroll-behavior-y:none}
+
+/* ---------- comunes ---------- */
+html[data-anim] #cal.entra .d:not(.out){animation:var(--celda) both;animation-delay:calc(var(--i,0) * var(--paso))}
+html[data-anim] .previa.entra{animation:var(--prev) both}
+html[data-anim] .view.on.entra{animation:var(--vista) both}
+html[data-anim] .sheet.on{animation:fondo .25s ease both}
+html[data-anim] .sheet.on .in{animation:var(--hoja) both}
+html[data-anim] .tap{animation:var(--tap)}
+@keyframes fondo{from{background:rgba(0,0,0,0)}}
+/* A · Suave: todo fundido y deslizamiento corto */
+@keyframes aSheet{from{transform:translateY(100%)}}
+@keyframes aTap{40%{transform:scale(.96)}}
+/* B · Viva: cascada en diagonal, muelle y rebote */
+html[data-anim=b]{--paso:22ms;--celda:bPop .5s cubic-bezier(.34,1.56,.64,1);--prev:bUp .55s cubic-bezier(.34,1.45,.64,1);--vista:bView .4s cubic-bezier(.34,1.3,.64,1);--hoja:bSheet .55s cubic-bezier(.34,1.35,.64,1);--tap:bTap .38s cubic-bezier(.34,1.56,.64,1)}
+@keyframes bPop{from{opacity:0;transform:translateX(calc(var(--dir,0) * 40px)) scale(.82)}}
+@keyframes bUp{from{opacity:0;transform:translateY(40px) scale(.96)}}
+@keyframes bView{from{opacity:0;transform:scale(.97) translateY(10px)}}
+@keyframes bSheet{from{transform:translateY(100%)}}
+@keyframes bTap{30%{transform:scale(.9)}65%{transform:scale(1.05)}}
+html[data-anim] #cal{overflow:visible}
+@media(prefers-reduced-motion:reduce){html[data-anim] *{animation-duration:.01ms!important;animation-delay:0s!important}}
+
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -718,7 +743,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.77';
+const VERSION = '2.78';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -2099,6 +2124,47 @@ function aplicarTema(t) {
 try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
 Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); });
 }
+
+/* ---------- animaciones (v2.78, estilo B) ---------- */
+(function(){
+  const H=document.documentElement, q=s=>document.querySelector(s);
+  H.dataset.anim='b';
+  let dir=0;
+  addEventListener('click',e=>{const b=e.target.closest('#prev,#next');if(b)dir=b.id==='next'?1:-1;},true);
+  // rebote al tocar
+  addEventListener('pointerdown',e=>{const t=e.target.closest('.d:not(.out),.btn,.tabs button,.ib,.picks button');if(!t)return;t.classList.remove('tap');void t.offsetWidth;t.classList.add('tap');setTimeout(()=>t.classList.remove('tap'),450);},true);
+  function replay(d){const c=q('#cal');if(!c)return;c.style.setProperty('--dir',d);
+    [...c.children].forEach((el,k)=>{const r=Math.floor(k/7),col=k%7;el.style.setProperty('--i',H.dataset.anim==='b'?r+col:k);});
+    c.classList.remove('entra');void c.offsetWidth;c.classList.add('entra');}
+  let ultimoMes='';
+  new MutationObserver(()=>{const t=(q('.top h1')||{}).textContent||'';const cambia=t!==ultimoMes;ultimoMes=t;if(cambia){replay(dir);dir=0;}}).observe(q('#cal'),{childList:true});
+  new MutationObserver(()=>{const p=q('#previa .previa');if(p){p.classList.remove('entra');void p.offsetWidth;p.classList.add('entra');}}).observe(q('#previa'),{childList:true});
+  document.querySelectorAll('.view').forEach(v=>new MutationObserver(()=>{if(v.classList.contains('on')&&!v.dataset.was){v.classList.remove('entra');void v.offsetWidth;v.classList.add('entra');}v.dataset.was=v.classList.contains('on')?'1':'';}).observe(v,{attributes:true,attributeFilter:['class']}));
+})();
+/* rebote al llegar arriba o abajo (sustituye al de iOS, que mueve también la cabecera) */
+(function(){
+  const M=document.querySelector('main'); if(!M) return;
+  const SPRING='transform .55s cubic-bezier(.34,1.56,.64,1)';
+  const red=matchMedia('(prefers-reduced-motion: reduce)');
+  const fin=()=>innerHeight+scrollY>=document.documentElement.scrollHeight-1;
+  let y0=null, base=0, tirando=0, tocando=false;
+  const goma=d=>Math.sign(d)*90*(1-Math.exp(-Math.abs(d)/260));
+  addEventListener('touchstart',e=>{ if(red.matches||e.touches.length>1||e.target.closest('.sheet'))return; tocando=true; y0=e.touches[0].clientY; base=null; tirando=0; M.style.transition='none'; },{passive:true});
+  addEventListener('touchmove',e=>{ if(y0===null)return; const y=e.touches[0].clientY;
+    const arriba=scrollY<=0&&y>y0, abajo=fin()&&y<y0;
+    if(!arriba&&!abajo){ if(tirando){tirando=0;M.style.transform='';} y0=y; return; }
+    if(base===null) base=y; tirando=goma(y-base); M.style.transform=`translateY(${tirando}px)`; },{passive:true});
+  const suelta=()=>{ tocando=false; y0=null; if(tirando){ M.style.transition=SPRING; M.style.transform=''; tirando=0; } };
+  addEventListener('touchend',suelta,{passive:true}); addEventListener('touchcancel',suelta,{passive:true});
+  // con impulso: si el desplazamiento llega al borde con velocidad, un pequeño rebote
+  let ly=scrollY, lt=performance.now(), v=0;
+  addEventListener('scroll',()=>{ const t=performance.now(), dt=Math.max(1,t-lt); v=(scrollY-ly)/dt; ly=scrollY; lt=t;
+    if(tocando||red.matches||Math.abs(v)<0.8) return;
+    const borde=(v<0&&scrollY<=0)?1:(v>0&&fin())?-1:0; if(!borde) return;
+    const a=Math.min(22,Math.abs(v)*9)*borde; v=0;
+    M.animate([{transform:'translateY(0)'},{transform:`translateY(${a}px)`,offset:.35},{transform:'translateY(0)'}],{duration:520,easing:'cubic-bezier(.34,1.3,.64,1)'});
+  },{passive:true});
+})();
 
 </script>
 </body>
