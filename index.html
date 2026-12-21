@@ -325,6 +325,9 @@ html[data-v2] .d.sel,html[data-v2] .d.sel.t-DESC,html[data-v2] .d.sel.t-DD,html[
 html[data-v2] .d.sel.t-MIL{border-color:var(--mil7)}
 html[data-v2] .d.sel .h{color:var(--ink);opacity:.8}
 
+/* v2.81: al tocar un día del mismo mes solo rebota esa casilla (la cascada queda para el cambio de mes) */
+html[data-anim] #cal .d.pop{animation:var(--tap)}
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -751,7 +754,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.80';
+const VERSION = '2.81';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -2155,9 +2158,11 @@ Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.
   addEventListener('pointerdown',e=>{const t=e.target.closest('.d:not(.out),.btn,.tabs button,.ib,.picks button');if(!t)return;t.classList.remove('tap');void t.offsetWidth;t.classList.add('tap');setTimeout(()=>t.classList.remove('tap'),450);},true);
   function replay(d){const c=q('#cal');if(!c)return;c.style.setProperty('--dir',d);
     [...c.children].forEach((el,k)=>{const r=Math.floor(k/7),col=k%7;el.style.setProperty('--i',H.dataset.anim==='b'?r+col:k);});
-    c.classList.remove('entra');void c.offsetWidth;c.classList.add('entra');}
+    c.classList.remove('entra');void c.offsetWidth;c.classList.add('entra');
+    // v2.81: quitar la clase al acabar; si no, cada vez que se repinta el mes (al tocar un día) se repetía la cascada entera
+    clearTimeout(replay.t);replay.t=setTimeout(()=>c.classList.remove('entra'),1400);}
   let ultimoMes='';
-  new MutationObserver(()=>{const t=(q('.top h1')||{}).textContent||'';const cambia=t!==ultimoMes;ultimoMes=t;if(cambia){replay(dir);dir=0;}}).observe(q('#cal'),{childList:true});
+  new MutationObserver(()=>{const t=(q('.top h1')||{}).textContent||'';const cambia=t!==ultimoMes;ultimoMes=t;if(cambia){replay(dir);dir=0;}else{const c=q('#cal');clearTimeout(replay.t);c.classList.remove('entra');const d=c.querySelector('.d.sel');if(d){d.classList.add('pop');setTimeout(()=>d.classList.remove('pop'),500);}}}).observe(q('#cal'),{childList:true});
   new MutationObserver(()=>{const p=q('#previa .previa');if(p){p.classList.remove('entra');void p.offsetWidth;p.classList.add('entra');}}).observe(q('#previa'),{childList:true});
   document.querySelectorAll('.view').forEach(v=>new MutationObserver(()=>{if(v.classList.contains('on')&&!v.dataset.was){v.classList.remove('entra');void v.offsetWidth;v.classList.add('entra');}v.dataset.was=v.classList.contains('on')?'1':'';}).observe(v,{attributes:true,attributeFilter:['class']}));
 })();
