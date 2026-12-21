@@ -317,6 +317,14 @@ html[data-anim] #cal{overflow:visible}
 @media(prefers-reduced-motion:reduce){html[data-anim] *{animation-duration:.01ms!important;animation-delay:0s!important}}
 
 
+/* v2.80 (V2): hoy = cabecera entera en rojo; seleccionado = cuerpo de la casilla en morado (la cabecera mantiene su franja) */
+:root[data-v2]{--v2hoy:light-dark(#d9454c,#c9373e);--v2selbg:light-dark(#e6dbf4,#4b3570);--v2selbd:light-dark(#b9a2dc,#8f6fc6)}
+html[data-v2] .d.hoy .n,html[data-v2] .d.hoy.t-DESC .n,html[data-v2] .d.hoy.t-DD .n,html[data-v2] .d.hoy.t-MIL .n{background:var(--v2hoy)!important}
+html[data-v2] .d.hoy .n b{color:#fff!important;text-decoration:none}
+html[data-v2] .d.sel,html[data-v2] .d.sel.t-DESC,html[data-v2] .d.sel.t-DD,html[data-v2] .d.sel.t-MIL,html[data-v2] .d.sel.t-SC{background:var(--v2selbg);border:2px solid var(--v2selbd);box-shadow:0 4px 14px color-mix(in srgb,var(--v2selbd) 30%,transparent)}
+html[data-v2] .d.sel.t-MIL{border-color:var(--mil7)}
+html[data-v2] .d.sel .h{color:var(--ink);opacity:.8}
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -743,7 +751,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.79';
+const VERSION = '2.80';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
