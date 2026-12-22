@@ -328,6 +328,13 @@ html[data-v2] .d.sel .h{color:var(--ink);opacity:.8}
 /* v2.81: al tocar un día del mismo mes solo rebota esa casilla (la cascada queda para el cambio de mes) */
 html[data-anim] #cal .d.pop{animation:var(--tap)}
 
+/* v2.82: las reservas (SC) con la clave y las horas iguales que cualquier turno, y el rayado más marcado (también seleccionadas) */
+html[data-v2] .d.t-SC .c{font-size:17px;letter-spacing:-.2px}
+@media(max-width:420px){html[data-v2] .d.t-SC .c{font-size:18.5px}}
+html[data-v2] .d.t-SC{background:repeating-linear-gradient(135deg,var(--v2cell) 0 5px,light-dark(#d6cbe3,#3b3346) 5px 9px)}
+html[data-v2] .d.sel.t-SC{background:repeating-linear-gradient(135deg,var(--v2selbg) 0 5px,light-dark(#cbb6e8,#644a92) 5px 9px)}
+html[data-v2] .d.t-SC .h{color:var(--ink);opacity:.85}
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -754,7 +761,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.81';
+const VERSION = '2.82';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
