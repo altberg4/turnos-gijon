@@ -129,7 +129,16 @@ async function togglCompartir() {
     try { await borrarCuadro(); } catch (e) { S.perfil = { ...S.perfil, compartir: true }; Store.guardar(); renderDat(); err('No se pudo borrar (sin conexión). Inténtalo otra vez.'); }
   }
 }
+/* contador anónimo de usuarios: cada móvil apunta su id al azar y el día que abrió la app (una vez al día, sin datos) */
+function contarUso() {
+  if (!SOLO) return;
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem('turnos-visto') === hoy) return;
+  fbToken().then(a => fetch(`https://firestore.googleapis.com/v1/projects/${FB.proyecto}/databases/(default)/documents/usuarios/${a.uid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + a.token }, body: JSON.stringify({ fields: { visto: { stringValue: hoy } } }) }))
+    .then(r => { if (r.ok) localStorage.setItem('turnos-visto', hoy); }).catch(() => {});
+}
 function iniciarCuadros() {
+  contarUso();
   if (!S.perfil.grupo) return;
   recibirCuadros().then(n => { if (n != null) { calcDescansos(); if (vista === 'dat') renderDat(); } }).catch(() => {});
   subirCuadro().catch(() => {});
