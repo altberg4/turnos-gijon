@@ -30,7 +30,7 @@ async function recibirSemanal(silencioso) {
   catch (e) { return say('Todavía no hay ningún semanal publicado, o no hay conexión.'); }
   let pack;
   try { pack = await descifrarGrupo(env, S.perfil.grupo); }
-  catch { return say('La contraseña de grupo no es correcta.'); }
+  catch { return say('La contraseña de grupo no es correcta. Si ha cambiado, pide la nueva en el grupo.'); }
   const ng = recibirGraficos(pack.graficos);
   if (ng) { revisarDifiere(); Store.guardar(['graficos', 'estado']); log(`Gráfico de tareas nuevo recibido (${ng}).`); if (vista !== 'dat') render(); else renderDat(); }
   if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
@@ -169,7 +169,7 @@ function _miFranja(fecha) {
   return { i, f, c: o.codigo };
 }
 function _filaDe(nombre, fecha) {
-  const n = normNom(nombre), L = (S.residencia || {})[fecha] || [];
+  const n = normNom(nombre), L = filasDia(fecha).filas;
   const x = L.find(([, nm]) => normNom(nm) === n); return x ? x[0] : undefined;
 }
 // descansos de una persona que haría 'clave' el día f, con sus días de antes/después
@@ -190,17 +190,19 @@ function evaluarCambio(clave, nombre, fecha) {
   return { yo, el, nivel: _nivel(todos), sinDatos: ca === undefined && cs === undefined, ca, cs };
 }
 function dlgResidencia() {
-  if (miRes() !== 'GIJON') { $('#sh-in').innerHTML = `<h3>Residencia</h3><p class="note">De momento la app solo tiene los semanales de Gijón. Los de ${esc(resNom())} llegarán más adelante.</p><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`; $('#sheet').classList.add('on'); $('#sh-no').onclick = () => $('#sheet').classList.remove('on'); return; }
-  const L = (S.residencia || {})[sel] || [], yo = normNom(S.perfil.nombre);
-  const filas = L.map(([c, n]) => ({ c, n, h: horarioClave(c, sel), yo: yo && normNom(n) === yo }))
+  if (miRes() !== 'GIJON' && !(S.cuadros || []).length) { $('#sh-in').innerHTML = `<h3>Residencia</h3><p class="note">De momento la app solo tiene los semanales de Gijón. Los de ${esc(resNom())} llegarán más adelante.</p><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`; $('#sheet').classList.add('on'); $('#sh-no').onclick = () => $('#sheet').classList.remove('on'); return; }
+  const FD = filasDia(sel), L = FD.filas, yo = normNom(S.perfil.nombre);
+  const filas = L.map(([c, n, , de]) => ({ c, n, cu: de === 'cuadro', h: horarioClave(c, sel), yo: yo && normNom(n) === yo }))
     .sort((a, b) => (a.h ? a.h.ini : '99') < (b.h ? b.h.ini : '99') ? -1 : (a.h ? a.h.ini : '99') > (b.h ? b.h.ini : '99') ? 1 : a.c.localeCompare(b.c));
   for (const x of filas) if (!x.yo && x.h) x.ev = evaluarCambio(x.c, x.n, sel);
   const body = filas.length
-    ? `<ul class="resl">${filas.map((x, k) => `<li class="${x.yo ? 'yo' : x.ev ? 'c-' + x.ev.nivel : ''}"${x.yo || !x.h ? '' : ` data-k="${k}"`}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}</span></li>`).join('')}</ul>
+    ? `<ul class="resl">${filas.map((x, k) => `<li class="${x.yo ? 'yo' : x.ev ? 'c-' + x.ev.nivel : ''}"${x.yo || !x.h ? '' : ` data-k="${k}"`}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}${x.cu ? ' <i class="cu">cuadro</i>' : ''}</span></li>`).join('')}</ul>
       <p class="note resleg"><i class="c-ok"></i>Cambio posible <i class="c-mer"></i>Merma (12–14 h) <i class="c-no"></i>No da 12 h</p>
-      <p class="note">Toca un compañero para ver su turno. Cuenta tu descanso y el suyo, antes y después.</p>`
-    : `<p class="note">No hay asigna de este día. Aparece cuando se carga el semanal o el de puente que lo incluye.</p>`;
-  $('#sh-in').innerHTML = `<h3>Residencia · ${esc(fechaLarga(sel).toLowerCase())}</h3>${body}<div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
+      <p class="note">Toca un compañero para ver su turno. Cuenta tu descanso y el suyo, antes y después.${filas.some(x => x.cu) ? ' «cuadro»: sale de su cuadro compartido, no del asigna.' : ''}</p>`
+    : `<p class="note">No hay asigna de este día. Aparece cuando se carga el semanal o el de puente que lo incluye${(S.cuadros || []).length ? ', o cuando algún compañero comparte su cuadro' : ''}.</p>`;
+  const lib = FD.libres.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const libH = lib.length ? `<p class="note resli"><b>Libran o descansan:</b> ${lib.map(x => esc(x.nombre) + (x.que === 'L' ? '' : ' (' + esc(x.que) + ')')).join(' · ')}</p>` : '';
+  $('#sh-in').innerHTML = `<h3>Residencia · ${esc(fechaLarga(sel).toLowerCase())}</h3>${body}${libH}<div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
   $('#sheet').classList.add('on');
   $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
   $('#sh-in').querySelectorAll('.resl li[data-k]').forEach(li => li.onclick = () => dlgCompa(filas[+li.dataset.k]));
@@ -213,7 +215,7 @@ function dlgCompa(x) {
   const mio = resolver(sel);
   const nivelTxt = { ok: 'Puedes cambiarlo', mer: 'Se puede, con merma', no: 'No da las 12 h' }[ev ? ev.nivel : 'ok'];
   $('#sh-in').innerHTML = `<h3>${esc(x.c)} · ${esc(x.n)}</h3>
-    <p class="pr"><b class="cmp">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</b>${t ? `<span class="note">jornada ${E.dur(((_hm(t.fin) - _hm(t.pres)) + 1440) % 1440)}${t.asigna ? ' · horario del asigna' : ''}</span>` : ''}</p>
+    <p class="pr"><b class="cmp">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</b>${t ? `<span class="note">jornada ${E.dur(((_hm(t.fin) - _hm(t.pres)) + 1440) % 1440)}${t.asigna ? ' · horario del asigna' : ''}${x.cu ? ' · según su cuadro' : ''}</span>` : ''}</p>
     ${tr ? `<ul class="cmpt">${tr}</ul>` : sc ? '<p class="note">Reserva (SC)</p>' : ''}
     ${ev ? `<div class="pfs"><div class="pf"><span>Tu descanso con su turno</span><b>${txt(ev.yo)}</b></div>
       <div class="pf"><span>Su descanso con tu ${esc(mio.codigo || 'día')}</span><b>${ev.sinDatos ? '<span class="note">sin datos de sus días</span>' : txt(ev.el)}</b></div></div>

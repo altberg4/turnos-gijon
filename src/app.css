@@ -213,6 +213,8 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 .resl li.c-no{border-left-color:var(--cno);background:color-mix(in srgb,var(--cno) 11%,transparent)}
 .resl li.c-no .nm,.resl li.c-no b{opacity:.75}
 .resleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}
+.resl .cu{font-style:normal;font-size:10.5px;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--mute);margin-left:4px;vertical-align:1px}
+.resli{margin-top:10px;line-height:1.5}
 .resleg i:first-child{margin-left:0}
 i.c-ok{background:var(--cok)}i.c-mer{background:var(--cmer)}i.c-no{background:var(--cno)}
 .cmp{font:700 30px "Barlow Condensed";margin-right:8px}

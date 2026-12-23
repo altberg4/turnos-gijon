@@ -27,7 +27,7 @@ const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textCon
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.83';
+const VERSION = '2.84';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -97,6 +97,7 @@ const Store = {
   },
   aviso(t) { $('#modo').textContent = t || (SOLO ? 'Guardado en este móvil.' : 'Guardado solo en este navegador'); },
   guardar(que = ['estado']) {
+    clearTimeout(this._tc); this._tc = setTimeout(() => subirCuadro().catch(() => {}), 4000);
     que.forEach(q => this.sucio.add(q));
     try { localStorage.setItem('turnos-estado', JSON.stringify(S)); } catch {}
     if (!this.db) return;
@@ -488,6 +489,7 @@ function renderDat() {
     <label class="f" for="ptel">Teléfono (opcional)</label><input id="ptel" type="tel" value="${esc(S.perfil.telefono||'')}" inputmode="tel" autocomplete="off">${SOLO || Store.puedeCompartir ? `
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
+  h += renderCompartir();
   h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
     <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
     <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
@@ -884,6 +886,7 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
   return n;
 }
 /*SEMANAL*/
+/*CUADROS*/
 
 /* ---------- eventos ---------- */
 let ultTap = 0;
@@ -912,9 +915,10 @@ document.addEventListener('click', async e => {
   if (a === 'librado' || a === 'trabajado') { S.dias[sel] = { ...S.dias[sel], milEstado: a }; Store.guardar(); render(); }
   if (a === 'milauto') { const r = { ...S.dias[sel] }; delete r.milEstado; S.dias[sel] = r; Store.guardar(); render(); }
   if (a === 'deshacer') deshacerManual(sel);
-  if (a === 'perfil') { S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), residencia: $('#pres').value, ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo && miRes() === 'GIJON') setTimeout(() => recibirSemanal(true), 50); calcDescansos(); Store.guardar(); render(); }
+  if (a === 'perfil') { const grpViejo = S.perfil.grupo || ''; S.perfil = { ...S.perfil, nombre: $('#pnom').value.trim().toUpperCase(), matricula: $('#pmat').value.trim(), telefono: $('#ptel').value.trim(), residencia: $('#pres').value, ...($('#pgrp') ? { grupo: $('#pgrp').value.trim() } : {}) }; if (SOLO && S.perfil.grupo && miRes() === 'GIJON') setTimeout(() => recibirSemanal(true), 50); if (S.perfil.grupo && S.perfil.grupo !== grpViejo) cambioGrupo(grpViejo); calcDescansos(); Store.guardar(); render(); }
   if (a === 'reenviar') { logTxt = ''; reenviarSemanal().catch(e => log('No se pudo reenviar (' + (e && (e.code || e.message) || 'error') + ').')); }
   if (a === 'semanal') { logTxt = ''; recibirSemanal(false); }
+  if (a === 'compartir') togglCompartir();
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => !(g.vigor === t.dataset.v && resDe(g) === miRes())); revisarDifiere(); Store.guardar(['graficos', 'estado']); if (Store.puedeCompartir) publicarGraficos().catch(() => {}); render(); }
   if (a === 'bkdesc') descargarCopia();
   if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. No se puede deshacer.</p>', () => { S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
@@ -960,7 +964,7 @@ function marcarAhora() {
 setInterval(() => { if (vista === 'dia' && !document.hidden) marcarAhora(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && vista === 'dia') marcarAhora(); });
 /*EXPORT*/
-window.__T = { S, publicarSemanal, recibirSemanal, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
+window.__T = { S, publicarSemanal, recibirSemanal, cifrarGrupo, descifrarGrupo, iniciarCuadros, subirCuadro, recibirCuadros, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
 /* diseño V1 (el de siempre) o V2 (casillas tipo ficha), en las dos apps (V1 por defecto) */
 const esV2 = () => S.perfil.diseno === 'v2';
 function aplicarDiseno() {
@@ -978,7 +982,7 @@ function aplicarTema(t) {
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
 try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
-Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); });
+Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); iniciarCuadros(); });
 }
 
 /* ---------- animaciones (v2.78, estilo B) ---------- */
