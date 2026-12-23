@@ -18,17 +18,17 @@ const FESTIVOS = {
 const DESCANSO_MIN = 14*60, DESCANSO_ABS = 12*60;
 const FRANJA = { M:'Mañana', I:'Intermedio', T:'Tarde' };
 const TIPO_TXT = { TURNO:'Turno', SC:'Reserva (SC)', MIL:'Reserva', DESC:'Descanso', DD:'Descanso detraíble', VA:'Vacaciones', JT:'Jornada de transición', LZ:'Licencia de libre disposición', DC:'Descanso compensatorio', LT:'Licencia de traslado', RM:'Reconocimiento médico', F:'Formación', LIC:'Licencia o baja', OTRO:'Otro', VACIO:'Sin datos' };
-const tipoTxt = o => o.tipo === 'LIC' ? o.k.nombre : o.tipo === 'VA' && o.k && o.k.anterior ? 'Vacaciones anteriores' : TIPO_TXT[o.tipo];
+const tipoTxt = o => o.k && o.k.salida ? 'Salida sin servicio' : o.tipo === 'LIC' ? o.k.nombre : o.tipo === 'VA' && o.k && o.k.anterior ? 'Vacaciones anteriores' : TIPO_TXT[o.tipo];
 
 /* ---------- datos base ---------- */
-const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tareas[k]; t[k] = { clave:k, dias:x.dias, pres:x.pres, fin:x.fin, segs:x.segs.map(s=>({tipo:s.t,tren:s.n,orig:s.o,dest:s.d,dep:s.a,arr:s.b,nota:s.x||'',encender:!!s.e})) }; } return { vigor:g.vigor, titulo:g.titulo, ...(g.residencia ? { residencia:g.residencia } : {}), tareas:t, base:true }; };
+const expand = g => { const t = {}; for (const k in g.tareas) { const x = g.tareas[k]; t[k] = { clave:k, dias:x.dias, pres:x.pres, fin:x.fin, ...(x.sal ? { salida:true } : {}), segs:(x.segs||[]).map(s=>({tipo:s.t,tren:s.n,orig:s.o,dest:s.d,dep:s.a,arr:s.b,nota:s.x||'',encender:!!s.e})) }; } return { vigor:g.vigor, titulo:g.titulo, ...(g.residencia ? { residencia:g.residencia } : {}), tareas:t, base:true }; };
 const BASE = expand(JSON.parse(document.getElementById('grafico-base').textContent));
 const BASE2 = expand(JSON.parse(document.getElementById('grafico-base2').textContent));
 const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textContent)); // Pravia, en vigor 26/01/2026
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.88';
+const VERSION = '2.89';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 

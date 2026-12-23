@@ -148,7 +148,7 @@ function ovAsigna(clave, fecha) {
 function tareaRes(clave, fecha) {
   const ov = ovAsigna(clave, fecha);
   if (ov) return { clave, pres: ov.pres, fin: ov.fin, segs: (ov.segs || []).map(x => ({ nota: '', encender: false, ...x })), asigna: true };
-  return graficoPara(fecha).tareas[clave] || null;
+  const t = graficoPara(fecha).tareas[clave]; return t && !t.salida ? t : null;
 }
 function horarioClave(clave, fecha) {
   const t = tareaRes(clave, fecha);

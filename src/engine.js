@@ -199,6 +199,7 @@ const Engine = (() => {
     if (LICS[c]) return { tipo:'LIC', codigo:c, nombre:LICS[c][0], cuenta:!!LICS[c][1] };
     if (/^\d{4}$/.test(c)) {
       const t = grafico && grafico.tareas[c];
+      if (t && t.salida) return { tipo:'JT', clave:c, salida:true }; // El Berrón: salida sin servicio tras noche de maniobras (cuenta como trabajado, sin horario)
       if (t && t.segs.length === 1 && t.segs[0].tipo === 'SC') return { tipo:'SC', clave:c, tarea:t };
       return { tipo:'TURNO', clave:c, tarea:t || null };
     }
