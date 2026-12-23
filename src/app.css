@@ -325,3 +325,76 @@ html[data-v2] .d.t-SC .c{font-size:17px;letter-spacing:-.2px}
 html[data-v2] .d.t-SC{background:repeating-linear-gradient(135deg,var(--v2cell) 0 5px,light-dark(#d6cbe3,#3b3346) 5px 9px)}
 html[data-v2] .d.sel.t-SC{background:repeating-linear-gradient(135deg,var(--v2selbg) 0 5px,light-dark(#cbb6e8,#644a92) 5px 9px)}
 html[data-v2] .d.t-SC .h{color:var(--ink);opacity:.85}
+/* hoja de ruta de un tren, a pantalla completa */
+.rbtn{border:0;background:none;padding:10px 0 10px 12px;margin:-10px 0 -5px;font:inherit;color:inherit;text-align:right;text-decoration:underline;text-decoration-color:var(--brand2);text-decoration-thickness:2px;text-underline-offset:4px;touch-action:manipulation}
+.rbtn .siv{text-decoration:none}
+.conruta{overflow:hidden}
+.ruta{position:fixed;inset:0;z-index:40;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.4}
+.ruta:focus{outline:none}
+.ruta[hidden],.ruta [hidden]{display:none}
+.ruta *,.ruta *::before,.ruta *::after{box-sizing:border-box}
+.ruta button{border:0;background:none;touch-action:manipulation}
+.rin{max-width:560px;height:100%;margin:0 auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+.rcab{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rcab h2{font-size:30px;line-height:1;font-weight:700;margin:0;flex:none}
+.rcab span{color:var(--mute);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcer{width:44px;height:44px;margin-left:-12px;font-size:32px;line-height:1;flex:none}
+.rrel{margin-left:auto;font:600 22px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
+.rsel{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:999px;background:var(--line);margin-bottom:10px}
+.rsel button{min-height:38px;border-radius:999px;font-weight:600;font-size:14px;color:var(--mute)}
+.rsel button[aria-pressed=true]{color:var(--ink)}
+.rsel{position:relative}.rsel button{position:relative}
+.rsel i{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:light-dark(#fff,#6a5a68)}
+.todas .rsel i{transform:translateX(100%)}
+.rpx{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 14px}
+.rpx div:first-child{flex:1}.fijo .rpx div{flex:1}.rpar{display:none}.fijo .rpar{display:block}
+.rpx small{display:block;font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap}
+.rpx b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rfal{background:var(--acc);color:#2b1a00;border-radius:999px;padding:5px 11px;font-weight:700;font-size:15px;white-space:nowrap}
+.rest{display:flex;gap:12px;align-items:center;min-height:40px;font-size:15px;font-weight:600;white-space:nowrap}
+.rret.tarde{color:var(--warn)}
+.rley{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
+.ruta .rhora{font-size:14px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:40px;padding:0}
+.rscr{flex:1;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px max(12px,env(safe-area-inset-bottom));display:flex}
+.rzona{position:relative;flex:1;display:flex;-webkit-user-select:none;user-select:none}
+.rzona ul{list-style:none;margin:0;padding:0 34px 0 0;flex:1;display:flex;flex-direction:column}
+.fijo .rzona ul{padding-right:0}
+.rzona li{display:grid;grid-template-columns:50px 22px minmax(0,1fr) auto;gap:8px;align-items:center;flex:1 0 34px;min-height:0}
+.todas .rzona li{flex-basis:32px}.todas .rzona li.no{flex-basis:24px}
+.rzona li.oc{flex:0 0 0px;opacity:0;overflow:hidden}
+.rzona .h{font:700 20px/1 "Barlow Condensed",sans-serif;text-align:right}
+.rzona .r{align-self:stretch;position:relative}
+.rzona .r::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:4px;background:var(--ln)}
+.rzona li:first-child .r::before{top:50%}.rzona li:last-child .r::before{bottom:50%}
+.rzona .r::after{content:"";position:absolute;left:3px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--bg);border:4px solid var(--ln)}
+.rzona .fin .r::after{background:var(--ln)}
+.rzona .no .r::after{width:8px;height:2px;left:7px;margin-top:-1px;border:0;border-radius:0;background:var(--bg)}
+.rzona .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rzona .n em{font:500 13px Barlow,sans-serif;color:var(--mute);margin-left:4px}
+.rzona .no .n,.rzona .no .h{color:var(--mute);font-weight:500;font-size:14px}.rzona .no .h{font-size:16px}
+.rzona .o{font:500 14px/1 "Barlow Condensed",sans-serif;color:var(--mute);text-decoration:line-through}
+.rzona .ps .h,.rzona .ps .n{opacity:.45}
+.ryo{position:absolute;left:69px;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#ffcf3f;border:3px solid var(--bg);box-shadow:0 0 0 5px color-mix(in srgb,#ffcf3f 35%,transparent);pointer-events:none}
+.rrail{position:absolute;right:-16px;top:0;bottom:0;width:48px;touch-action:none;cursor:ns-resize}
+.rrail::before{content:"";position:absolute;right:18px;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--line)}
+.rasa{position:absolute;right:19px;top:0;transform:translate(50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--mute);transition:scale .15s,background .15s}
+.rrail:focus{outline:none}.rrail:focus-visible .rasa{outline:3px solid var(--acc);outline-offset:2px}
+.mov .rasa{scale:1.2;background:#ffcf3f}
+.rglo{position:absolute;right:46px;transform:translateY(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:7px 12px;font-weight:600;font-size:15px;white-space:nowrap;pointer-events:none;opacity:0}
+.mov+.rglo{opacity:1}
+.fijo .rest,.fijo .ryo,.fijo .rrail,.fijo .rglo{display:none}
+.fijo .rscr{margin-top:10px}
+@media(prefers-reduced-motion:no-preference){
+.ruta{--sv:cubic-bezier(.3,.8,.3,1);animation:rutafon .2s ease-out}
+.ruta .rin{animation:rutain .3s var(--sv)}
+.ruta.sale{animation:rutafon .2s ease-in reverse forwards;pointer-events:none}.ruta.sale .rin{animation:rutasal .2s ease-in forwards}
+.rsel i{transition:transform .34s var(--sv)}.rsel button{transition:color .25s}
+.rcer,.rsel button,.rhora{transition:color .25s,scale .2s var(--sv)}.rcer:active,.rhora:active{scale:.9}.rsel button:active{scale:.96}
+.rbtn{transition:scale .2s cubic-bezier(.3,.8,.3,1)}.rbtn:active{scale:.93}
+.rzona{transition:max-height .38s var(--sv),min-height .38s var(--sv)}
+.rzona li{transition:flex .38s var(--sv),opacity .28s ease}
+.rzona .h,.rzona .n{transition:opacity .35s ease}
+.ryo{transition:top .4s var(--sv)}.rasa{transition:top .4s var(--sv),scale .22s var(--sv),background .2s}.mov .rasa{transition-duration:.16s,.22s,.2s}
+.rglo{transition:opacity .18s ease,top .16s var(--sv)}
+.quieto *,.sigue .ryo,.sigue .rasa{transition:none!important}
+@keyframes rutafon{from{opacity:0}}@keyframes rutain{from{transform:translateX(28px)}}@keyframes rutasal{to{transform:translateX(28px)}}}

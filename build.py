@@ -4,7 +4,7 @@ g=open('grafico.slim.json').read().replace('<','\\u003c')
 g2=open('grafico2.slim.json').read().replace('<','\\u003c')
 g3=open('grafico3.slim.json').read().replace('<','\\u003c')
 g4=open('grafico4.slim.json').read().replace('<','\\u003c')
-app=open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*SEMANAL*/',open('src/semanal.js').read()).replace('/*CUADROS*/',open('src/cuadros.js').read())
+app=open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*SEMANAL*/',open('src/semanal.js').read()).replace('/*CUADROS*/',open('src/cuadros.js').read()).replace('/*RUTA*/',open('src/ruta.js').read())
 tpl=s.replace('/*GRAFICO*/',g).replace('/*GRAFICO2*/',g2).replace('/*GRAFICO3*/',g3).replace('/*GRAFICO4*/',g4).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
 css=open('src/app.css').read()
 import re
@@ -22,8 +22,10 @@ def scope(c):
     out.append(','.join(ss)+'{'+body+'}')
   return '\n'.join(out)
 glass=scope(open('src/glass.css').read()) if os.path.exists('src/glass.css') else ''
-open('index.html','w').write(tpl.replace('/*CSS*/',css+'\n'+glass,1))
-s=tpl.replace('/*CSS*/',css+'\n'+glass,1)
+# horario de trenes: documento interno, solo dentro de la app de Claude; nunca en la de compañeros ni en el repositorio
+horario=open('horario821.json').read().replace('<','\\u003c') if os.path.exists('horario821.json') else '{}'
+open('index.html','w').write(tpl.replace('/*CSS*/',css+'\n'+glass,1).replace('/*HORARIO*/',horario,1))
+s=tpl.replace('/*CSS*/',css+'\n'+glass,1).replace('/*HORARIO*/','{}',1)
 # versión independiente (sin Claude) para compañeros
 head='''<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">

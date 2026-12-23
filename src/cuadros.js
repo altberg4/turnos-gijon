@@ -139,6 +139,7 @@ function contarUso() {
 }
 function iniciarCuadros() {
   contarUso();
+  Ruta.sincronizar();
   if (!S.perfil.grupo) return;
   recibirCuadros().then(n => { if (n != null) { calcDescansos(); if (vista === 'dat') renderDat(); } }).catch(() => {});
   subirCuadro().catch(() => {});
@@ -147,6 +148,7 @@ function iniciarCuadros() {
 async function cambioGrupo(viejo) {
   if (S.perfil.compartir) subirCuadro(true).catch(() => {});
   if (SOLO || !viejo || !Store.db || !Store.puedeCompartir) { iniciarCuadros(); return; }
+  Ruta.sincronizar();
   const ref = Store.db.doc('compartido/semanal');
   try {
     const d = await ref.get(); if (!d.exists || !d.data().cifrado) return;
