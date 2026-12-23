@@ -1,5 +1,5 @@
 /* ---------- semanal compartido: cifrado con contraseña de grupo ---------- */
-const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const b64 = u => { const a = new Uint8Array(u); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function claveGrupo(pass, sal) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
