@@ -66,6 +66,9 @@ async function publicarSemanal(nombre, fechas, filas) {
   try { const d = await ref.get(); if (d.exists && d.data().cifrado) semanas = (await descifrarGrupo(JSON.parse(d.data().cifrado), S.perfil.grupo)).semanas || []; } catch {}
   semanas = semanas.filter(w => w.id !== id);
   semanas.push({ id, titulo: fechas.length ? `del ${fmt(fechas[0])} al ${fmt(fechas[fechas.length - 1])}` : nombre, emitido: new Date().toISOString(), fechas, filas });
+  // v2.87: solo semanas que acaban hace menos de 15 días (el documento tiene un límite de 256 KB)
+  const corte = new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 10);
+  semanas = semanas.filter(w => !(w.fechas || []).length || w.fechas[w.fechas.length - 1] >= corte || w.id === id);
   semanas = semanas.sort((a, b) => a.id < b.id ? -1 : 1).slice(-8);
   const env = await cifrarGrupo({ semanas, graficos: graficosParaTodos() }, S.perfil.grupo);
   await ref.set({ cifrado: JSON.stringify(env), actualizado: new Date().toISOString() });
