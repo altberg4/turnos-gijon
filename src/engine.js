@@ -1,7 +1,7 @@
 /* Motor de turnos: parsers de PDF (a partir de items de texto de pdf.js) y cálculos. */
 const Engine = (() => {
-  const ST = ['GB','OV','LA','EB','PR','AV','CU','CA','SE','RI','TR','SO','CV'];
-  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás',SE:'San Esteban',RI:'Ribadeo',TR:'Trubia',SO:'Soto de Luiña',CV:'Cadavedo'};
+  const ST = ['GB','OV','LA','EB','PR','AV','CU','CA','SE','RI','TR','SO','CV','PD','NA','IN','LL'];
+  const ST_NAME = {GB:'Gijón',OV:'Oviedo',LA:'Laviana',EB:'El Berrón',PR:'Pravia',AV:'Avilés',CU:'Cudillero',CA:'Candás',SE:'San Esteban',RI:'Ribadeo',TR:'Trubia',SO:'Soto de Luiña',CV:'Cadavedo',PD:'Pola de Siero',NA:'Nava',IN:'Infiesto',LL:'Llanes'};
   const toMin = s => { const [h,m] = s.split(':').map(Number); return h*60+m; };
   const fmt = m => { m = ((Math.round(m)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
   const dur = m => { const s = m<0?'-':''; m=Math.abs(Math.round(m)); return s+Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); };
@@ -59,8 +59,8 @@ const Engine = (() => {
       s = s.replace(/\*[^*]+\*/,'').trim();
       const enc = (s.match(/>/g)||[]).length;
       let times = s.match(/\d\d:\d\d/g) || [];
-      const sts = (s.match(/\b(GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO)\b/g) || []);
-      const tok = (s.match(/\b(V?J?\d{5}|V\d{5}|AC|SC|TX)\b\s*$/)||[])[1] || (s.match(/\b(V?\d{5}|AC|SC)\b/)||[])[1] || '';
+      const sts = (s.match(/\b(GB|OV|LA|EB|PR|AV|CU|CA|SE|RI|TR|SO|PD|NA|IN|LL)\b/g) || []);
+      const tok = (s.match(/\b(V?J?\d{5}|V\d{5}|AC|SC|RVA|TX)\b\s*$/)||[])[1] || (s.match(/\b(V?\d{5}|AC|SC)\b/)||[])[1] || '';
       if (idx === 0 && times.length >= 3 && times[0] === pres) times = times.slice(1);
       if (idx === lines.length-1 && times.length >= 3 && times[times.length-1] === fin) times = times.slice(0,-1);
       // toma o deje a mitad de turno ("10:41 GB 10:56 >> 11:46 AV 70212"): la hora suelta no es del tren
@@ -69,7 +69,7 @@ const Engine = (() => {
       if (times.length < 2) return;
       let tipo = 'T', tren = tok;
       if (tok === 'TX') { tipo = 'V'; tren = 'TX'; } // viaje sin servicio en taxi (Pravia)
-      else if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || /\/\s*\//.test(s)) { tipo = 'SC'; tren = 'SC'; }
+      else if (tok === 'AC') tipo = 'AC'; else if (tok === 'SC' || tok === 'RVA' || /\/\s*\//.test(s) || /\|\s*\|/.test(s)) { tipo = 'SC'; tren = 'SC'; }
       else if (/^V/.test(tok)) { tipo = 'V'; tren = tok.replace(/^VJ?/,''); }
       let orig = sts[0]||'', dest = sts[sts.length-1]||'';
       // en el PDF de Pravia "CA" vale para Candás (línea de Gijón) y para Cadavedo (línea de Ribadeo: trenes 718xx y taxis): Cadavedo pasa a CV

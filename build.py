@@ -3,8 +3,9 @@ s=open('src/shell.html').read()
 g=open('grafico.slim.json').read().replace('<','\\u003c')
 g2=open('grafico2.slim.json').read().replace('<','\\u003c')
 g3=open('grafico3.slim.json').read().replace('<','\\u003c')
+g4=open('grafico4.slim.json').read().replace('<','\\u003c')
 app=open('src/app.js').read().replace('/*EXPORT*/',open('src/export.js').read()).replace('/*SEMANAL*/',open('src/semanal.js').read()).replace('/*CUADROS*/',open('src/cuadros.js').read())
-tpl=s.replace('/*GRAFICO*/',g).replace('/*GRAFICO2*/',g2).replace('/*GRAFICO3*/',g3).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
+tpl=s.replace('/*GRAFICO*/',g).replace('/*GRAFICO2*/',g2).replace('/*GRAFICO3*/',g3).replace('/*GRAFICO4*/',g4).replace('/*ENGINE*/',open('src/engine.js').read()).replace('/*APP*/',app)
 css=open('src/app.css').read()
 import re
 def scope(c):
