@@ -993,7 +993,7 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.99.4';
+const VERSION = '2.99.5';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1596,12 +1596,12 @@ const Ruta = (() => {
       if (performance.now() - t0 < 420) sig = requestAnimationFrame(paso); else el.classList.remove('sigue');
     }; paso();
   }
-  // estás llegando a la estación j ahora mismo
+  // sales de la estación j ahora mismo (en la última, llegas): el resto se calcula desde aquí
   function pon(j) {
-    ret = Math.floor(ahora()) - R[j].lle; if (!j) ret = Math.max(ret, heredado());   // en el origen, como mucho sales con lo que traes
+    const fin = j === R.length - 1; ret = Math.floor(ahora()) - (fin ? R[j].lle : R[j].sal); if (!j) ret = Math.max(ret, heredado());   // en el origen, como mucho sales con lo que traes
     pinta();
     q('.rasa').style.top = q('.rglo').style.top = cy(j) + 'px';
-    q('.rglo').textContent = R[j].n + ' · ' + (ret > 0 ? '+' + espera(ret) : ret < 0 ? '−' + espera(-ret) : 'en hora');
+    q('.rglo').textContent = (fin ? 'Llegas a ' : 'Sales de ') + R[j].n + ' · ' + (ret > 0 ? '+' + espera(ret) : ret < 0 ? '−' + espera(-ret) : 'en hora');
   }
   function mueve() {
     const y = ptrY - q('.rzona').getBoundingClientRect().top; let j = 0, m = 1e9;
