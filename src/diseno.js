@@ -1,7 +1,7 @@
 /* ===== Diseño "ficha" (24/12/2026), en la app de Claude y en la de compañeros =====
    Barra y cabecera, vista Día (ficha), Resumen (año entero), Teléfonos y Datos (filas que se abren).
    Va con el diseño V2 (Apariencia > Diseño): html[data-p] está puesto solo en V2. En V1 cada función
-   sustituida llama a la original de app.js, y la app queda como en la v2.91 */
+   sustituida llama a la original de app.js, y la app queda como en la v2.91, menos los teléfonos */
 const PR = document.documentElement;
 const nuevo = () => PR.dataset.p === '1';
 try { if (localStorage.getItem('turnos-diseno') === 'v2') PR.dataset.p = '1'; } catch {}
@@ -184,7 +184,7 @@ renderRes = function () {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (!b) return; const d = parseISO(b.dataset.ir); mes = { y: d.getFullYear(), m: d.getMonth() }; if (!b.dataset.mes) sel = b.dataset.ir; vista = 'cal'; render(); scrollTo(0, 0); });
 
-/* ---------- Teléfonos: maquinistas por residencia y teléfonos de interés ---------- */
+/* ---------- Teléfonos: maquinistas por residencia y teléfonos de interés (en V1 y en V2) ---------- */
 // [[grupo, [[nombre, interno, exterior], ...]], ...]. Es un listado interno, como el horario: en la app de Claude viene
 // dentro; en la de compañeros llega cifrado con la contraseña de grupo (telefonos.json) y se guarda en el móvil
 let TELS = /*TELEFONOS*/[];
@@ -208,9 +208,7 @@ const sincronizar0 = Ruta.sincronizar;
 Ruta.sincronizar = () => { sincronizar0(); (SOLO ? recibirTels() : publicarTels()).catch(() => {}); };
 let telSec = 'maq';
 const telNum = (n, q) => n ? `<a href="tel:${n}">${q ? `<small>${q}</small>` : ''}${esc(n)}</a>` : '';
-const renderContactos0 = renderContactos;
 renderContactos = function () {
-  if (!nuevo()) return renderContactos0();
   const q = normNom(contQ), va = n => !q || q.split(' ').every(w => normNom(n).includes(w));
   const L = Object.values(S.contactos || {}).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const orden = [...RESIDENCIAS].sort((a, b) => (b[0] === miRes()) - (a[0] === miRes())), faltan = [];
@@ -226,7 +224,7 @@ renderContactos = function () {
   return `<div class="card" id="cont"><h3>Teléfonos</h3>
     ${q || !TELS.length ? '' : `<div class="seg3 seg22">${[['maq', 'Maquinistas'], ['int', 'De interés']].map(([k, n]) => `<button type="button" data-tels="${k}" aria-pressed="${telSec === k}">${n}</button>`).join('')}</div>`}
     <label class="f" for="contq">Buscar</label><input id="contq" type="search" value="${esc(contQ)}" placeholder="${TELS.length ? 'Persona, estación, CTC…' : 'Nombre o apellido'}" autocomplete="off">
-    ${cuerpo}</div>`;
+    <div class="tlc">${cuerpo}</div></div>`;
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-tels]'); if (!b) return; telSec = b.dataset.tels; const c = $('#cont'); if (c) c.outerHTML = renderContactos(); });
 

@@ -121,6 +121,9 @@ html[data-p] label.btn{display:inline-flex;align-items:center}
 
 .seg22{grid-template-columns:1fr 1fr}
 .tlg{margin:20px 0 0;font-size:15px;font-weight:700;display:flex;justify-content:space-between}.tlg span{color:var(--mute);font-weight:500}
-html[data-p] .contl{max-height:none;margin-top:6px}html[data-p] .contl li{align-items:center;padding:0 2px;min-height:46px}
-html[data-p] .contl a{color:light-dark(#5b4391,#c3adf5);font-weight:600;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;min-height:44px;-webkit-user-select:text;user-select:text}
+#cont .contl{max-height:none;margin-top:6px}#cont .contl li{align-items:center;padding:0 2px;min-height:46px}
+#cont .contl a{color:light-dark(#5b4391,#c3adf5);font-weight:600;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;min-height:44px;-webkit-user-select:text;user-select:text}
 .contl .dos div{display:grid;grid-template-columns:62px 88px;gap:12px;flex:none}.contl .dos a{flex-direction:column;align-items:flex-end;justify-content:center;line-height:1.25}.contl .dos a small{font-size:12px;font-weight:500;color:var(--mute)}
+/* teléfonos en V1: con sus colores y sin alargar la pantalla */
+html:not([data-p]) #cont{--sep:var(--line);--sel:var(--brand);--selx:var(--onbrand)}
+html:not([data-p]) #cont .tlc{max-height:440px;overflow:auto}
