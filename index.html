@@ -987,7 +987,7 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.99.2';
+const VERSION = '2.99.3';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1118,7 +1118,7 @@ function resolver(fecha) {
   const k = E.clasificar(r.codigo, r.etiqueta, g);
   const o = { fecha, rec: r, k, tipo: k.tipo, codigo: r.codigo || '', tarea: null, an: null, flags: [] };
   if (r.override) o.tarea = r.override;
-  else if (k.tipo === 'TURNO' || k.tipo === 'SC') o.tarea = k.tarea;
+  else if (k.tipo === 'TURNO' || k.tipo === 'SC') { const ova = r.codigo && ovAsigna(r.codigo, fecha); o.tarea = ova ? tareaRes(r.codigo, fecha) : k.tarea; } // v2.99.3: horario especial del asigna (Navidad…) aunque el día se cambiara a mano
   else if (k.tipo === 'MIL') o.tarea = E.tareaMil(k);
   if ((k.tipo === 'TURNO') && !k.tarea && !r.override && r.origenDetalle !== 'la app anterior' && r.origen !== 'historico') o.flags.push(graficoPara(fecha).vacio ? { t:'Sin cuadro de tareas de '+resNom(), c:'w' } : { t:'La clave '+r.codigo+' no está en el gráfico', c:'b' });
   if (r.milOrig) {
