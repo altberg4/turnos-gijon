@@ -288,6 +288,15 @@ render = function () {
   if (vista === 'dat') $('#sub').textContent = '';
   $('#hoy').hidden = vista === 'dat';
 };
+/* ---------- leyenda del mes en V2 (la de V1 está en shell.html) ---------- */
+$('#v-cal .leg').insertAdjacentHTML('afterend', `<div class="leg2">${[
+  [['fM', 'Mañana'], ['fI', 'Intermedio'], ['fT', 'Tarde']],
+  [['fD', 'Descanso'], ['fDD', 'DD'], ['fVA', 'VA'], ['fSC', 'SC'], ['f7', '7mil/8mil']],
+  [['fH', 'Hoy'], ['fF', 'Festivo', '8'], ['fMan', 'Cambiado a mano']],
+  [['fl', 'GB–LA', '', 'la'], ['fl', 'GB–OV', '', 'ov'], ['fl', 'GB–CU', '', 'cu']],
+  [['sg', 'Distinto del gráfico', '≠'], ['sg', 'Descanso de menos de 14 h', 'z'], ['sg', 'Aviso', '!'], ['sg r', 'DD pinchado', 'P']]
+].map(g => `<div>${g.map(([c, t, x, l]) => `<span><i class="${c}"${l ? ` style="background:var(--${l})"` : ''} aria-hidden="true">${x || ''}</i>${t}</span>`).join('')}</div>`).join('')}</div>`);
+
 /* ---------- V1 o V2 ---------- */
 const ICT = { dia: IC.tren, dat: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.800"/><circle cx="8" cy="17" r="2.800"/>' }, ICT0 = {};
 for (const v in ICT) ICT0[v] = $(`.tabs [data-v=${v}] svg`).outerHTML;
