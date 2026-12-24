@@ -589,6 +589,12 @@ html[data-p] .leg2{display:grid;gap:9px;margin:16px 4px 4px;font-size:14px;line-
 .leg2 .fMan{border:2px solid var(--man,var(--acc))}.leg2 .fMan::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent var(--man,var(--acc)) transparent transparent}
 .leg2 .fl{height:4px;border:0;border-radius:2px}
 .leg2 .sg{border:0;width:auto;min-width:9px;color:var(--warn)}.leg2 .sg.r{color:var(--bad)}
+/* resumen del día en el mes: Residencia y Cambiar junto a la clave */
+.pcab{display:flex;align-items:center;gap:10px;margin-bottom:8px}.pcab .iz{flex:1;min-width:0}
+.pcab .pr{gap:2px 9px;margin:3px 0 0}html[data-p] .pcab .pd{font-size:16px;white-space:nowrap}html[data-p] .pcab .pc{font-size:30px}.pcab .chip{margin:3px 0 0}
+.par{display:flex;gap:7px;flex:none}
+.par button{border:0;background:light-dark(#efe8f7,#382f42);color:light-dark(#4b3a7c,#d6c8ec);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:75px;height:62px;border-radius:16px;font-size:12.5px;font-weight:600}
+.par svg{width:24px;height:24px}
 
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -987,7 +993,7 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.99.3';
+const VERSION = '2.99.4';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -3099,6 +3105,22 @@ render = function () {
   if (vista === 'dat') $('#sub').textContent = '';
   $('#hoy').hidden = vista === 'dat';
 };
+/* ---------- resumen del día en el mes (V2): Residencia y Cambiar turno a mano, junto a la clave ---------- */
+const IC_CAMBIO = '<path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/>';
+const renderPrevia0 = renderPrevia;
+renderPrevia = function () {
+  renderPrevia0(); if (!nuevo()) return;
+  const c = $('#previa .previa'); if (!c) return;
+  const ph = c.querySelector('.ph'), pr = c.querySelector('.pr'), pd = ph.querySelector('.pd'), pc = pr.querySelector('.pc'), nt = pr.querySelector('.note');
+  const f = parseISO(sel); pd.textContent = `${DIAS[f.getDay()]} ${f.getDate()} ${MESES[f.getMonth()].slice(0, 3)}`;
+  nt.textContent = nt.textContent.replace(/^Turno · /, ''); if (nt.textContent === pc.textContent || nt.textContent === 'Turno') nt.remove();
+  const w = document.createElement('div'), i = document.createElement('div'), b = document.createElement('div');
+  w.className = 'pcab'; i.className = 'iz'; b.className = 'par'; i.append(ph, pr);
+  b.innerHTML = `<button type="button" data-a="residencia">${ico(IC.grupo)}<span>Residencia</span></button><button type="button" data-a="cambiar" aria-label="Cambiar turno">${ico(IC_CAMBIO)}<span>Cambiar</span></button>`;
+  c.querySelectorAll('.acts [data-a=residencia],.acts [data-a=cambiar]').forEach(x => x.remove());
+  w.append(i, b); c.prepend(w);
+};
+
 /* ---------- leyenda del mes en V2 (la de V1 está en shell.html) ---------- */
 $('#v-cal .leg').insertAdjacentHTML('afterend', `<div class="leg2">${[
   [['fM', 'Mañana'], ['fI', 'Intermedio'], ['fT', 'Tarde']],
