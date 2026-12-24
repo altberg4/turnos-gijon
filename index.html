@@ -970,7 +970,7 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.98';
+const VERSION = '2.99';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1336,7 +1336,7 @@ function htmlDia(consulta) {
   h += '</div>';
   return h;
 }
-/* ---------- hoja de ruta de un tren (Horario 821) ----------
+/* ---------- hoja de ruta de un tren (Horarios 820, 821 y 870) ----------
    Se abre a pantalla completa al tocar el número del tren en la vista Día.
    Datos: trenes[n] = [[estación, minuto, C, T?]]; C: 0 no para, -1 parada momentánea, >0 minutos de parada;
    T: minutos de parada técnica, no incluidos en la hora. La hora es la de salida (en destino, la de llegada). */
@@ -1360,12 +1360,17 @@ const Ruta = (() => {
     if (vista === 'dia' && el.hidden) renderDia();
   }
   const sincronizar = () => { (SOLO ? recibir() : publicar()).catch(() => {}); };
-  const EST = { GB:'Gijón-Sanz Crespo', AV:'Avilés', CA:'Candás', CU:'Cudillero', PR:'Pravia', OV:'Oviedo', TR:'Trubia', SE:'San Esteban' };
+  const EST = { GB:'Gijón-Sanz Crespo', AV:'Avilés', CA:'Candás', CU:'Cudillero', PR:'Pravia', OV:'Oviedo', TR:'Trubia', SE:'San Esteban',
+    LA:'Laviana', EB:'El Berrón', PD:'Pola de Siero', NA:'Nava', LL:'Llanes', RI:'Ribadeo', CV:'Cadavedo', SO:'Soto de Luiña', IN:['Infiesto-Apeadero', 'Infiesto'] };
   // tramo que hace el trabajador: de la estación de origen a la de destino del segmento
-  function tramo(tren, orig, dest) {
+  // el gráfico llama IN a las dos estaciones de Infiesto: vale la que cuadre con su hora (dep, arr)
+  function tramo(tren, orig, dest, dep, arr) {
     const L = H.trenes[tren]; if (!L) return null;
-    const pos = c => L.findIndex(x => H.estaciones[x[0]] === EST[c]);
-    const a = orig ? pos(orig) : 0, b = dest ? pos(dest) : L.length - 1;
+    const pos = (c, h, fin) => {
+      const P = [].concat(EST[c] || []).map(n => L.findIndex(x => H.estaciones[x[0]] === n)).filter(i => i >= 0), m = h ? E.toMin(h) : -1;
+      return P.find(i => L[i][1] - (fin ? Math.max(0, L[i][2]) : 0) === m) ?? P[0] ?? -1;
+    };
+    const a = orig ? pos(orig, dep) : 0, b = dest ? pos(dest, arr, true) : L.length - 1;
     if (a < 0 || b <= a) return null;
     return L.slice(a, b + 1).map(([e, t, c, tec], j, R) => {
       const ini = j === 0, fin = j === R.length - 1, min = c > 0 ? c : 0;
@@ -1373,8 +1378,8 @@ const Ruta = (() => {
         hora: fin ? t - min : t, lle: ini ? t : t - min, sal: fin ? t - min : t + (tec || 0) };
     });
   }
-  const boton = (s, fecha, txt) => s.tren && tramo(s.tren, s.orig, s.dest)
-    ? `<button class="rbtn" data-ruta="${esc(s.tren)}" data-o="${esc(s.orig)}" data-d="${esc(s.dest)}" data-f="${esc(fecha)}" data-l="${esc(E.linea(s))}" aria-label="Hoja de ruta del tren ${esc(s.tren)}">${txt}</button>` : txt;
+  const boton = (s, fecha, txt) => s.tren && tramo(s.tren, s.orig, s.dest, s.dep, s.arr)
+    ? `<button class="rbtn" data-ruta="${esc(s.tren)}" data-o="${esc(s.orig)}" data-d="${esc(s.dest)}" data-h="${esc(s.dep || '')} ${esc(s.arr || '')}" data-f="${esc(fecha)}" data-l="${esc(E.linea(s))}" aria-label="Hoja de ruta del tren ${esc(s.tren)}">${txt}</button>` : txt;
 
   let D = [], R = [], K = '', dia0 = 0, todas = false, ret = 0, mov = false, ult = -1, reloj = 0, foco = null, ptrY = 0, raf = 0, sig = 0, cierre = 0, vivoAnt = null;
   const el = document.createElement('div');
@@ -1390,7 +1395,7 @@ const Ruta = (() => {
   const apuntar = () => { try { localStorage.setItem('turnos-ruta', JSON.stringify({ k: K, r: ret })); } catch {} };
 
   function abrir(b) {
-    const { ruta, o, d, f, l } = b.dataset, t = tramo(ruta, o, d); if (!t) return;
+    const { ruta, o, d, f, l } = b.dataset, t = tramo(ruta, o, d, ...(b.dataset.h || '').split(' ')); if (!t) return;
     D = t; K = [f, ruta, o].join(' '); dia0 = parseISO(f).setHours(0, 0, 0, 0); ret = leer(); mov = false; vivoAnt = null; foco = b; clearTimeout(cierre); el.classList.remove('sale'); el.classList.add('quieto');
     el.style.setProperty('--ln', COLOR[l]); el.setAttribute('aria-label', 'Hoja de ruta del tren ' + ruta);
     el.innerHTML = `<div class="rin"><div class="rcab"><button class="rcer" aria-label="Volver">‹</button><h2>${esc(ruta)}</h2><span>${esc(E.ST_NAME[o] || D[0].n)} → ${esc(E.ST_NAME[d] || D[D.length - 1].n)}</span><b class="rrel"></b></div>
