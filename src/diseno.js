@@ -288,6 +288,22 @@ render = function () {
   if (vista === 'dat') $('#sub').textContent = '';
   $('#hoy').hidden = vista === 'dat';
 };
+/* ---------- resumen del día en el mes (V2): Residencia y Cambiar turno a mano, junto a la clave ---------- */
+const IC_CAMBIO = '<path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/>';
+const renderPrevia0 = renderPrevia;
+renderPrevia = function () {
+  renderPrevia0(); if (!nuevo()) return;
+  const c = $('#previa .previa'); if (!c) return;
+  const ph = c.querySelector('.ph'), pr = c.querySelector('.pr'), pd = ph.querySelector('.pd'), pc = pr.querySelector('.pc'), nt = pr.querySelector('.note');
+  const f = parseISO(sel); pd.textContent = `${DIAS[f.getDay()]} ${f.getDate()} ${MESES[f.getMonth()].slice(0, 3)}`;
+  nt.textContent = nt.textContent.replace(/^Turno · /, ''); if (nt.textContent === pc.textContent || nt.textContent === 'Turno') nt.remove();
+  const w = document.createElement('div'), i = document.createElement('div'), b = document.createElement('div');
+  w.className = 'pcab'; i.className = 'iz'; b.className = 'par'; i.append(ph, pr);
+  b.innerHTML = `<button type="button" data-a="residencia">${ico(IC.grupo)}<span>Residencia</span></button><button type="button" data-a="cambiar" aria-label="Cambiar turno">${ico(IC_CAMBIO)}<span>Cambiar</span></button>`;
+  c.querySelectorAll('.acts [data-a=residencia],.acts [data-a=cambiar]').forEach(x => x.remove());
+  w.append(i, b); c.prepend(w);
+};
+
 /* ---------- leyenda del mes en V2 (la de V1 está en shell.html) ---------- */
 $('#v-cal .leg').insertAdjacentHTML('afterend', `<div class="leg2">${[
   [['fM', 'Mañana'], ['fI', 'Intermedio'], ['fT', 'Tarde']],

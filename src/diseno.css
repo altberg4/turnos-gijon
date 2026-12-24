@@ -139,3 +139,9 @@ html[data-p] .leg2{display:grid;gap:9px;margin:16px 4px 4px;font-size:14px;line-
 .leg2 .fMan{border:2px solid var(--man,var(--acc))}.leg2 .fMan::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent var(--man,var(--acc)) transparent transparent}
 .leg2 .fl{height:4px;border:0;border-radius:2px}
 .leg2 .sg{border:0;width:auto;min-width:9px;color:var(--warn)}.leg2 .sg.r{color:var(--bad)}
+/* resumen del día en el mes: Residencia y Cambiar junto a la clave */
+.pcab{display:flex;align-items:center;gap:10px;margin-bottom:8px}.pcab .iz{flex:1;min-width:0}
+.pcab .pr{gap:2px 9px;margin:3px 0 0}html[data-p] .pcab .pd{font-size:16px;white-space:nowrap}html[data-p] .pcab .pc{font-size:30px}.pcab .chip{margin:3px 0 0}
+.par{display:flex;gap:7px;flex:none}
+.par button{border:0;background:light-dark(#efe8f7,#382f42);color:light-dark(#4b3a7c,#d6c8ec);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:75px;height:62px;border-radius:16px;font-size:12.5px;font-weight:600}
+.par svg{width:24px;height:24px}
