@@ -23,7 +23,7 @@ def scope(c):
   return '\n'.join(out)
 glass=scope(open('src/glass.css').read()) if os.path.exists('src/glass.css') else ''
 # horario de trenes: documento interno, solo dentro de la app de Claude; nunca en la de compañeros ni en el repositorio
-horario=open('horario821.json').read().replace('<','\\u003c') if os.path.exists('horario821.json') else '{}'
+horario=open('horario-trenes.json').read().replace('<','\\u003c') if os.path.exists('horario-trenes.json') else '{}'
 open('index.html','w').write(tpl.replace('/*CSS*/',css+'\n'+glass,1).replace('/*HORARIO*/',horario,1))
 s=tpl.replace('/*CSS*/',css+'\n'+glass,1).replace('/*HORARIO*/','{}',1)
 # versión independiente (sin Claude) para compañeros

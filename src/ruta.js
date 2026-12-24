@@ -1,4 +1,4 @@
-/* ---------- hoja de ruta de un tren (Horario 821) ----------
+/* ---------- hoja de ruta de un tren (Horarios 820, 821 y 870) ----------
    Se abre a pantalla completa al tocar el número del tren en la vista Día.
    Datos: trenes[n] = [[estación, minuto, C, T?]]; C: 0 no para, -1 parada momentánea, >0 minutos de parada;
    T: minutos de parada técnica, no incluidos en la hora. La hora es la de salida (en destino, la de llegada). */
@@ -22,12 +22,17 @@ const Ruta = (() => {
     if (vista === 'dia' && el.hidden) renderDia();
   }
   const sincronizar = () => { (SOLO ? recibir() : publicar()).catch(() => {}); };
-  const EST = { GB:'Gijón-Sanz Crespo', AV:'Avilés', CA:'Candás', CU:'Cudillero', PR:'Pravia', OV:'Oviedo', TR:'Trubia', SE:'San Esteban' };
+  const EST = { GB:'Gijón-Sanz Crespo', AV:'Avilés', CA:'Candás', CU:'Cudillero', PR:'Pravia', OV:'Oviedo', TR:'Trubia', SE:'San Esteban',
+    LA:'Laviana', EB:'El Berrón', PD:'Pola de Siero', NA:'Nava', LL:'Llanes', RI:'Ribadeo', CV:'Cadavedo', SO:'Soto de Luiña', IN:['Infiesto-Apeadero', 'Infiesto'] };
   // tramo que hace el trabajador: de la estación de origen a la de destino del segmento
-  function tramo(tren, orig, dest) {
+  // el gráfico llama IN a las dos estaciones de Infiesto: vale la que cuadre con su hora (dep, arr)
+  function tramo(tren, orig, dest, dep, arr) {
     const L = H.trenes[tren]; if (!L) return null;
-    const pos = c => L.findIndex(x => H.estaciones[x[0]] === EST[c]);
-    const a = orig ? pos(orig) : 0, b = dest ? pos(dest) : L.length - 1;
+    const pos = (c, h, fin) => {
+      const P = [].concat(EST[c] || []).map(n => L.findIndex(x => H.estaciones[x[0]] === n)).filter(i => i >= 0), m = h ? E.toMin(h) : -1;
+      return P.find(i => L[i][1] - (fin ? Math.max(0, L[i][2]) : 0) === m) ?? P[0] ?? -1;
+    };
+    const a = orig ? pos(orig, dep) : 0, b = dest ? pos(dest, arr, true) : L.length - 1;
     if (a < 0 || b <= a) return null;
     return L.slice(a, b + 1).map(([e, t, c, tec], j, R) => {
       const ini = j === 0, fin = j === R.length - 1, min = c > 0 ? c : 0;
@@ -35,8 +40,8 @@ const Ruta = (() => {
         hora: fin ? t - min : t, lle: ini ? t : t - min, sal: fin ? t - min : t + (tec || 0) };
     });
   }
-  const boton = (s, fecha, txt, i = -1) => s.tren && tramo(s.tren, s.orig, s.dest)
-    ? `<button class="rbtn" data-ruta="${esc(s.tren)}" data-o="${esc(s.orig)}" data-d="${esc(s.dest)}" data-f="${esc(fecha)}" data-l="${esc(E.linea(s))}" data-i="${i}" aria-label="Hoja de ruta del tren ${esc(s.tren)}">${txt}</button>` : txt;
+  const boton = (s, fecha, txt, i = -1) => s.tren && tramo(s.tren, s.orig, s.dest, s.dep, s.arr)
+    ? `<button class="rbtn" data-ruta="${esc(s.tren)}" data-o="${esc(s.orig)}" data-d="${esc(s.dest)}" data-h="${esc(s.dep || '')} ${esc(s.arr || '')}" data-f="${esc(fecha)}" data-l="${esc(E.linea(s))}" data-i="${i}" aria-label="Hoja de ruta del tren ${esc(s.tren)}">${txt}</button>` : txt;
 
   /* ---- el retraso a lo largo del turno (reglas de Alvaro, 23/12/2026) ----
      - La parada entre dos trenes absorbe el retraso; lo que no quepa sale tarde en el siguiente.
@@ -119,7 +124,7 @@ const Ruta = (() => {
   const apuntar = () => apunta(F0, KS, valor());
 
   function abrir(b) {
-    const { ruta, o, d, f, l } = b.dataset, t = tramo(ruta, o, d); if (!t) return;
+    const { ruta, o, d, f, l } = b.dataset, t = tramo(ruta, o, d, ...(b.dataset.h || '').split(' ')); if (!t) return;
     D = t; F0 = f; IX = +(b.dataset.i ?? -1);
     const tur = IX >= 0 ? turno(f) : null; if (!tur || !tur.L[IX] || tur.L[IX].s.tren !== ruta) IX = -1;
     KS = IX >= 0 ? tur.L[IX].k : ['suelto', f, ruta, o].join(' ');
