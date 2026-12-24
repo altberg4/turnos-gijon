@@ -577,6 +577,18 @@ html[data-p] label.btn{display:inline-flex;align-items:center}
 /* teléfonos en V1: con sus colores y sin alargar la pantalla */
 html:not([data-p]) #cont{--sep:var(--line);--sel:var(--brand);--selx:var(--onbrand)}
 html:not([data-p]) #cont .tlc{max-height:440px;overflow:auto}
+/* leyenda del mes */
+.leg2{display:none}
+html[data-p] .leg2{display:grid;gap:9px;margin:16px 4px 4px;font-size:14px;line-height:1.3;color:var(--mute)}
+.leg2>div{display:flex;flex-wrap:wrap;gap:6px 14px}.leg2 span{display:inline-flex;align-items:center;gap:6px}
+.leg2 i{box-sizing:border-box;width:16px;height:16px;border-radius:5px;flex:none;font-style:normal;font-size:13px;font-weight:700;line-height:1;display:grid;place-items:center;position:relative;overflow:hidden;border:1px solid light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1))}
+.leg2 .fM{background:var(--v2M)}.leg2 .fI{background:var(--v2I)}.leg2 .fT{background:var(--v2T)}
+.leg2 .fD{background:var(--v2deschd)}.leg2 .fDD{background:var(--v2desc);border:1px dashed var(--v2dtx)}.leg2 .fVA{background:var(--va)}
+.leg2 .fSC,.leg2 .f7{background:repeating-linear-gradient(135deg,var(--v2cell) 0 3px,light-dark(#d6cbe3,#4a4058) 3px 6px)}.leg2 .f7{border:2px solid var(--mil7)}
+.leg2 .fH{background:var(--v2hoy)}.leg2 .fF{border:0;color:var(--v2fest)}
+.leg2 .fMan{border:2px solid var(--man,var(--acc))}.leg2 .fMan::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent var(--man,var(--acc)) transparent transparent}
+.leg2 .fl{height:4px;border:0;border-radius:2px}
+.leg2 .sg{border:0;width:auto;min-width:9px;color:var(--warn)}.leg2 .sg.r{color:var(--bad)}
 
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -975,7 +987,7 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.99.1';
+const VERSION = '2.99.2';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -3087,6 +3099,15 @@ render = function () {
   if (vista === 'dat') $('#sub').textContent = '';
   $('#hoy').hidden = vista === 'dat';
 };
+/* ---------- leyenda del mes en V2 (la de V1 está en shell.html) ---------- */
+$('#v-cal .leg').insertAdjacentHTML('afterend', `<div class="leg2">${[
+  [['fM', 'Mañana'], ['fI', 'Intermedio'], ['fT', 'Tarde']],
+  [['fD', 'Descanso'], ['fDD', 'DD'], ['fVA', 'VA'], ['fSC', 'SC'], ['f7', '7mil/8mil']],
+  [['fH', 'Hoy'], ['fF', 'Festivo', '8'], ['fMan', 'Cambiado a mano']],
+  [['fl', 'GB–LA', '', 'la'], ['fl', 'GB–OV', '', 'ov'], ['fl', 'GB–CU', '', 'cu']],
+  [['sg', 'Distinto del gráfico', '≠'], ['sg', 'Descanso de menos de 14 h', 'z'], ['sg', 'Aviso', '!'], ['sg r', 'DD pinchado', 'P']]
+].map(g => `<div>${g.map(([c, t, x, l]) => `<span><i class="${c}"${l ? ` style="background:var(--${l})"` : ''} aria-hidden="true">${x || ''}</i>${t}</span>`).join('')}</div>`).join('')}</div>`);
+
 /* ---------- V1 o V2 ---------- */
 const ICT = { dia: IC.tren, dat: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.800"/><circle cx="8" cy="17" r="2.800"/>' }, ICT0 = {};
 for (const v in ICT) ICT0[v] = $(`.tabs [data-v=${v}] svg`).outerHTML;
