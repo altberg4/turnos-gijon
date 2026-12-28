@@ -1098,7 +1098,7 @@ const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textCon
 
 const SOLO = !!window.__SOLO;
 const BUSCA_TREN = true;   // buscar por número de tren (v2.105.0: también en la de compañeros)
-const VERSION = '2.105.0';
+const VERSION = '2.106.0';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1788,30 +1788,31 @@ function dlgConsulta(clave, fecha, volver, res) {
 /* ---- buscar un tren: qué turnos lo llevan ese día y quién los hace ---- */
 function turnosDeTren(tren, f) {
   const o = resolver(f), g = graficoPara(f), letra = o.festivo ? 'D' : LETRA[parseISO(f).getDay()], yo = normNom(S.perfil.nombre);
-  const mia = o.tarea ? o.codigo : '', todas = filasDia(f).filas,
-    // el semanal es siempre de Gijón; los cuadros compartidos, de mi residencia
-    filasDe = r => todas.filter(x => (x[3] === 'cuadro' ? miRes() : 'GIJON') === r), filas = filasDe(miRes()), soyYo = n => !!yo && normNom(n) === yo, L = [];
+  const mia = o.tarea ? o.codigo : '', todas = filasDia(f).filas.map(x => [x[0], x[1], x[3] === 'cuadro', x[3] === 'cuadro' ? miRes() : 'GIJON']);   // el semanal es siempre de Gijón
+  const vistos = new Set(todas.map(x => normNom(x[1])));
+  for (const c of S.cuadrosFuera || []) if (/^\d{4}$/.test(c.dias[f] || '') && !vistos.has(normNom(c.nombre))) todas.push([c.dias[f], c.nombre, true, c.res]);
+  const filas = todas.filter(x => x[3] === miRes()), soyYo = n => !!yo && normNom(n) === yo, L = [];
   // los turnos del gráfico para ese día y, además, todo lo que esté asignado aunque sea una clave de otro día
   const claves = new Set([...Object.values(g.tareas).filter(t => !t.salida && t.dias && t.dias.includes(letra)).map(t => t.clave), ...filas.map(x => x[0]), mia].filter(Boolean));
   for (const c of claves) {
     const t = c === mia ? o.tarea : tareaRes(c, f), segs = t ? (t.segs || []).filter(s => String(s.tren) === tren) : []; if (!segs.length) continue;
-    const de = filas.filter(x => x[0] === c), quien = de.filter(x => !soyYo(x[1])).map(x => ({ n: x[1], cuadro: x[3] === 'cuadro' }));
+    const de = todas.filter(x => x[0] === c), quien = de.filter(x => !soyYo(x[1])).map(x => ({ n: x[1], cuadro: x[2] }));
     L.push({ c, t, segs, res: '', yo: c === mia, quien, dejado: c !== mia && de.some(x => soyYo(x[1])) });
   }
   // un tren puede empezarlo uno de aquí y seguirlo otro de Pravia o El Berrón: también se mira en sus gráficos
   const lleva = t => !t.salida && t.dias && (t.segs || []).some(s => String(s.tren) === tren), fuera = RESIDENCIAS.map(x => x[0]).filter(r => r !== miRes() && !graficoPara(f, r).vacio);
   for (const r of fuera) {
-    const suyas = filasDe(r), T = graficoPara(f, r).tareas;
-    for (const c of new Set([...Object.keys(T).filter(k => T[k].dias && T[k].dias.includes(letra)), ...suyas.map(x => x[0])])) {
-      const t = tareaDe(c, f, r); if (!t || c === mia || !(t.segs || []).some(s => String(s.tren) === tren)) continue;
-      L.push({ c, t, segs: t.segs.filter(s => String(s.tren) === tren), res: r, quien: suyas.filter(x => x[0] === c && !soyYo(x[1])).map(x => ({ n: x[1] })) });
+    const T = graficoPara(f, r).tareas;
+    for (const c of new Set([...Object.keys(T).filter(k => T[k].dias && T[k].dias.includes(letra)), ...todas.map(x => x[0]).filter(c => r === 'GIJON' || T[c])])) {
+      const t = tareaDe(c, f, r); if (!t || c === mia || L.some(x => x.c === c) || !(t.segs || []).some(s => String(s.tren) === tren)) continue;
+      L.push({ c, t, segs: t.segs.filter(s => String(s.tren) === tren), res: r, quien: todas.filter(x => x[0] === c && !soyYo(x[1])).map(x => ({ n: x[1], cuadro: x[2] })) });
     }
   }
   const m = h => (E.toMin(h) + 1260) % 1440;   // el día de trenes empieza a las 3:00
   L.sort((a, b) => m(a.segs[0].dep) - m(b.segs[0].dep) || a.c.localeCompare(b.c));
   // si ese día no sale, en qué otros días del gráfico lo hace
   const otros = L.length ? [] : ['', ...fuera].flatMap(r => Object.values((r ? graficoPara(f, r) : g).tareas).filter(lleva).map(t => ({ clave: t.clave, dias: t.dias, res: r }))).sort((a, b) => 'LMXJVSD'.indexOf(a.dias[0]) - 'LMXJVSD'.indexOf(b.dias[0]) || a.clave.localeCompare(b.clave));
-  return { L, otros, fuera, letra, festivo: o.festivo, asigna: filas.some(x => x[3] !== 'cuadro') };
+  return { L, otros, fuera, letra, festivo: o.festivo, asigna: filas.some(x => !x[2]) };
 }
 /* la tarea de una clave de otra residencia; si es de Gijón, con el horario especial del asigna si lo hay */
 function tareaDe(c, f, r) { const antes = resVista; resVista = r; try { const t = graficoPara(f).tareas[c]; return t && t.salida ? null : (r === 'GIJON' ? tareaRes(c, f) : t) || null; } finally { resVista = antes; } }
@@ -1819,9 +1820,9 @@ function dlgTren(tren, f) {
   const qe = $('#qerr'); if (qe) qe.hidden = true;
   const R = turnosDeTren(tren, f), est = e => esc(E.ST_NAME[e] || e), todas = [miRes(), ...R.fuera].map(r => resNom(r)).join(', ').replace(/, ([^,]*)$/, ' ni de $1').replace(/, /g, ', de ');
   const letraRes = r => r ? `<i class="lr" title="${esc(resNom(r))}" aria-label="${esc(resNom(r))}">${esc(resNom(r).replace(/^El /, '')[0])}</i>` : '';
-  const quien = x => x.res ? (x.quien.length ? x.quien.map(q => esc(q.n)).join(', ') : esc(resNom(x.res)) + ' <span class="note">(sin asigna en la app)</span>') : x.yo ? 'Tú' + (x.quien.length ? ` <span class="note">(en el asigna, ${x.quien.map(q => esc(q.n)).join(', ')})</span>` : '')
+  const quien = x => x.res ? (x.quien.length ? x.quien.map(q => esc(q.n) + (q.cuadro ? ' <i class="cu">cuadro</i>' : '')).join(', ') : esc(resNom(x.res)) + ' <span class="note">(nadie ha compartido este turno)</span>') : x.yo ? 'Tú' + (x.quien.length ? ` <span class="note">(en el asigna, ${x.quien.map(q => esc(q.n)).join(', ')})</span>` : '')
     : x.quien.length ? x.quien.map(q => esc(q.n) + (q.cuadro ? ' <i class="cu">cuadro</i>' : '')).join(', ')
-    : `<span class="note">${x.dejado ? 'Salías tú en el asigna, pero lo has cambiado' : R.asigna ? 'No sale nadie en el asigna' : miRes() !== 'GIJON' ? 'Sin asigna de ' + esc(resNom()) + ' en la app' : 'Sin asigna de ese día'}</span>`;
+    : `<span class="note">${x.dejado ? 'Salías tú en el asigna, pero lo has cambiado' : R.asigna ? 'No sale nadie en el asigna' : miRes() !== 'GIJON' ? 'Nadie ha compartido este turno' : 'Sin asigna de ese día'}</span>`;
   let h = R.L.map((x, k) => `<li class="${x.yo ? 'yo' : ''}"><button data-k="${k}"><b>${esc(x.c)}${letraRes(x.res)}</b><span class="hr">${esc(x.t.pres)}–${esc(x.t.fin)}</span><span class="nm">${quien(x)}</span>${x.segs.map(s => `<small>${s.tipo === 'V' ? 'De viajero' : 'Conduce'} · ${est(s.orig)} → ${est(s.dest)} · ${esc(s.dep)}–${esc(s.arr)}</small>`).join('')}</button></li>`).join('');
   if (h) h = `<ul class="trn">${h}</ul><p class="note">Toca un turno para verlo entero.${R.asigna || miRes() !== 'GIJON' || !R.L.some(x => !x.res && !x.yo && !x.quien.length) ? '' : ' Los nombres aparecen cuando se carga el asigna de ese día.'}</p>`;
   else if (R.otros.length) h = `<p>Ese día no lo lleva ningún turno de ${esc(todas)}${R.festivo ? ' (es festivo: van los turnos de D)' : ''}.</p><p class="note">En el gráfico sale en: ${R.otros.map(t => `<b>${esc(t.clave)}</b>${letraRes(t.res)} (${esc(t.dias)})`).join(', ')}.</p>`;
@@ -2536,7 +2537,7 @@ function dlgCompa(x) {
 const FB = { key: 'AIzaSyCXn5l5utspmcdDhArAOtIwjRHC0Y2SQNc', proyecto: 'app-de-turnos-de-maquinista' }; // proyecto de Firebase de la app (no son secretos)
 const fbOn = () => !!(FB.key && FB.proyecto);
 const CUADRO_DIAS_ATRAS = 7, CUADRO_CADUCA = 60; // días
-// separados por residencia: cada uno solo descarga los de la suya
+// separados por residencia. Los de las demás solo sirven para la búsqueda de trenes, y solo si su dueño ya sabe que los ven (todas)
 const fbDocs = (res = miRes()) => `https://firestore.googleapis.com/v1/projects/${FB.proyecto}/databases/(default)/documents/residencias/${encodeURIComponent(res)}/cuadros`;
 async function fbToken() {
   let a = {}; try { a = JSON.parse(localStorage.getItem('turnos-fb') || '{}'); } catch {}
@@ -2567,7 +2568,7 @@ function claveCompartida(fecha) {
 function miCuadro() {
   const desde = addDays(iso(new Date()), -CUADRO_DIAS_ATRAS), dias = {};
   for (const f of Object.keys(S.dias || {}).filter(f => f >= desde).sort()) { const c = claveCompartida(f); if (c) dias[f] = c; }
-  return { v: 1, nombre: S.perfil.nombre, res: miRes(), desde, dias };
+  return { v: 1, nombre: S.perfil.nombre, res: miRes(), desde, dias, ...(S.perfil.compartirTodas ? { todas: true } : {}) };
 }
 let _subiendo = null;
 async function subirCuadro(forzar) {
@@ -2597,7 +2598,7 @@ async function borrarCuadro() {
   const r = await fetch(`${fbDocs(localStorage.getItem('turnos-fb-r') || miRes())}/${a.uid}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + a.token } });
   if (!r.ok && r.status !== 404) throw new Error('borrar ' + r.status);
 }
-/* recibir: S.cuadros = [{nombre, act, dias}] de mi residencia, sin el mío */
+/* recibir, sin el mío: S.cuadros = [{nombre, act, dias}] de mi residencia; S.cuadrosFuera = [{…, res}] de las demás, solo los que llevan 'todas' */
 async function recibirCuadros() {
   if (!S.perfil.grupo) return;
   let docs = [];
@@ -2608,24 +2609,26 @@ async function recibirCuadros() {
   } else {
     if (!fbOn()) return;
     const a = await fbToken();
-    let tok = '';
-    do {
-      const r = await fetch(`${fbDocs()}?pageSize=300${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`, { headers: { Authorization: 'Bearer ' + a.token } });
+    const leer = async res => { let tok = ''; do {
+      const r = await fetch(`${fbDocs(res)}?pageSize=300${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`, { headers: { Authorization: 'Bearer ' + a.token } });
       if (!r.ok) throw new Error('leer ' + r.status);
       const j = await r.json();
       for (const x of j.documents || []) docs.push({ cifrado: x.fields && x.fields.cifrado && x.fields.cifrado.stringValue, actualizado: x.fields && x.fields.actualizado && x.fields.actualizado.stringValue });
       tok = j.nextPageToken;
-    } while (tok);
+    } while (tok); };
+    await leer(miRes());
+    await Promise.all(RESIDENCIAS.map(x => x[0]).filter(r => r !== miRes()).map(r => leer(r).catch(() => {})));   // si falla otra residencia, la mía sigue
   }
-  const lim = new Date(Date.now() - CUADRO_CADUCA * 864e5).toISOString(), yo = normNom(S.perfil.nombre), porNom = {};
+  const lim = new Date(Date.now() - CUADRO_CADUCA * 864e5).toISOString(), yo = normNom(S.perfil.nombre), porNom = {}, fuera = {};
   for (const d of docs) {
     if (!d || !d.cifrado || (d.actualizado || '') < lim) continue;
     let c; try { c = await descifrarGrupo(JSON.parse(d.cifrado), S.perfil.grupo); } catch { continue; }
     const k = normNom(c.nombre);
-    if (!k || k === yo || (c.res || 'GIJON') !== miRes() || !c.dias) continue;
+    const res = c.res || 'GIJON'; if (!k || k === yo || !c.dias) continue;
+    if (res !== miRes()) { const q = res + '|' + k; if (c.todas === true && (!fuera[q] || fuera[q].act < d.actualizado)) fuera[q] = { nombre: c.nombre, act: d.actualizado, dias: c.dias, res }; continue; }
     if (!porNom[k] || porNom[k].act < d.actualizado) porNom[k] = { nombre: c.nombre, act: d.actualizado, dias: c.dias };
   }
-  S.cuadros = Object.values(porNom);
+  S.cuadros = Object.values(porNom); S.cuadrosFuera = Object.values(fuera);
   return S.cuadros.length;
 }
 /* filas de un día para Residencia: el asigna manda; los cuadros completan a quien no salga en él */
@@ -2644,20 +2647,33 @@ function renderCompartir() {
   const on = !!S.perfil.compartir, n = (S.cuadros || []).length;
   return `<div class="card"><h3>Compartir con la residencia</h3>
     <div class="swrow"><span>Compartir mi cuadro</span><button class="sw ${on ? 'on' : ''}" data-a="compartir" role="switch" aria-checked="${on}" aria-label="Compartir mi cuadro"><i></i></button></div>
-    <p class="note">Los compañeros de ${esc(resNom())} con la contraseña de grupo verán tu nombre y la clave de cada día (desde hace una semana hasta donde tengas cargado). Descansos como D/DD; vacaciones, licencias y bajas salen solo como «libre», sin el motivo. Horas, notas y cambios no se comparten. Va cifrado. Al apagarlo se borra al momento.</p>
-    <p class="note">${n ? `Ves el cuadro de ${n} compañero${n > 1 ? 's' : ''} en Residencia.` : 'Todavía no ves el cuadro de ningún compañero.'}${!SOLO ? ' En esta app se actualiza dos veces al día.' : ''}</p>
+    <p class="note">Los compañeros de ${esc(resNom())} con la contraseña de grupo verán tu nombre y la clave de cada día (desde hace una semana hasta donde tengas cargado). Los de las demás residencias verán tu nombre al buscar un tren que lleves tú. Descansos como D/DD; vacaciones, licencias y bajas salen solo como «libre», sin el motivo. Horas, notas y cambios no se comparten. Va cifrado. Al apagarlo se borra al momento.</p>
+    <p class="note">${n ? `Ves el cuadro de ${n} compañero${n > 1 ? 's' : ''} en Residencia.` : 'Todavía no ves el cuadro de ningún compañero.'}${!SOLO ? ' En esta app se actualiza los viernes.' : ''}</p>
     <p class="note bad" id="cperr" hidden></p></div>`;
 }
 async function togglCompartir() {
   const err = t => { const e = $('#cperr'); if (e) { e.textContent = t; e.hidden = false; } };
   if (!S.perfil.compartir) {
     if (!S.perfil.nombre || !S.perfil.grupo) return err('Pon antes tu nombre y la contraseña de grupo en Tu perfil.');
-    S.perfil = { ...S.perfil, compartir: true }; Store.guardar(); renderDat();
+    S.perfil = { ...S.perfil, compartir: true, compartirTodas: true }; Store.guardar(); renderDat();
     try { await subirCuadro(true); } catch (e) { S.perfil = { ...S.perfil, compartir: false }; Store.guardar(); renderDat(); err('No se pudo compartir (sin conexión). Inténtalo otra vez.'); }
   } else {
     S.perfil = { ...S.perfil, compartir: false }; Store.guardar(); renderDat();
     try { await borrarCuadro(); } catch (e) { S.perfil = { ...S.perfil, compartir: true }; Store.guardar(); renderDat(); err('No se pudo borrar (sin conexión). Inténtalo otra vez.'); }
   }
+}
+/* quien ya compartía lo activó solo para su residencia: hasta que no pulsa Entendido, las demás no lo ven */
+function avisoTodas() {
+  if (!S.perfil.compartir || S.perfil.compartirTodas || !S.perfil.grupo || !S.perfil.nombre || !compartirDisponible() || $('#sheet').classList.contains('on')) return;
+  $('#sh-in').innerHTML = `<h3>Tu cuadro, también para otras residencias</h3>
+    <p>Compartes tu cuadro con los compañeros de ${esc(resNom())}. Ahora se puede buscar un tren y ver quién lo lleva, y eso funciona entre residencias.</p>
+    <p>Si sigues compartiendo, los compañeros de Gijón, El Berrón, Laviana y Pravia con la contraseña de grupo podrán ver tu nombre en los trenes que lleves.</p>
+    <p class="note">Vacaciones, licencias y bajas siguen saliendo solo como «libre». Puedes dejar de compartir cuando quieras en Datos.</p>
+    <div class="acts"><button class="btn" id="tt-no">Dejar de compartir</button><button class="btn p" id="tt-si">Entendido</button></div>`;
+  $('#sheet').classList.add('on'); $('#sh-in').scrollTop = 0;
+  const fin = () => { $('#sheet').classList.remove('on'); if (vista === 'dat') renderDat(); };
+  $('#tt-si').onclick = () => { S.perfil = { ...S.perfil, compartirTodas: true }; Store.guardar(); fin(); subirCuadro(true).catch(() => {}); };
+  $('#tt-no').onclick = () => { fin(); togglCompartir().then(() => { if (S.perfil.compartir) { vista = 'dat'; render(); } }); };
 }
 /* contador anónimo de usuarios: cada móvil apunta su id al azar y el día que abrió la app (una vez al día, sin datos) */
 function contarUso() {
@@ -2673,6 +2689,7 @@ function iniciarCuadros() {
   if (!S.perfil.grupo) return;
   recibirCuadros().then(n => { if (n != null) { calcDescansos(); if (vista === 'dat') renderDat(); } }).catch(() => {});
   subirCuadro().catch(() => {});
+  avisoTodas();
 }
 /* cambiar la contraseña de grupo: lo publicado se vuelve a cifrar con la nueva (solo la app de Alvaro) */
 async function cambioGrupo(viejo) {
