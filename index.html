@@ -415,6 +415,14 @@ html[data-v2] .d.t-SC .h{color:var(--ink);opacity:.85}
 .quieto *,.sigue .ryo,.sigue .rasa{transition:none!important}
 @keyframes rutafon{from{opacity:0}}@keyframes rutain{from{transform:translateX(28px)}}@keyframes rutasal{to{transform:translateX(28px)}}}
 
+/* buscar un tren */
+.trn{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.trn button{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:baseline;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.trn b{font-size:19px;font-weight:700;letter-spacing:-.2px}.trn .hr{color:var(--mute);font-size:14px}.trn .nm,.trn small{grid-column:1/-1}.trn .nm{font-weight:600}.trn .nm .note{font-weight:400;font-size:14px}.trn small{color:var(--mute);font-size:13.5px}
+.trn .yo button{border-color:var(--v2selbd,var(--acc));background:color-mix(in srgb,var(--v2selbg,var(--acc)) 45%,var(--card))}
+.trn .cu{font-style:normal;font-size:10.5px;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--mute)}
+.lr{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:6px;border-radius:7px;background:light-dark(#3d2878,#c3adff);color:light-dark(#fff,#17122b);font:700 12px/1 var(--f,sans-serif);letter-spacing:0;vertical-align:3px}.note .lr{width:16px;height:16px;border-radius:5px;font-size:10px;margin-left:3px;vertical-align:1px}
+
 :root[data-glass]{--glass:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.07));--glass2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.05));
 --glassb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14));--hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));
 --gsh:light-dark(0 8px 24px rgba(60,20,55,.10),0 8px 24px rgba(0,0,0,.40));--topg:rgba(59,18,53,.78);--feat:#3b1235}
@@ -690,6 +698,7 @@ html[data-q][data-p][data-modo=oscuro] .d.t-MIL:not(.sel){background:repeating-l
 html[data-q][data-p] .pcab .pc.lt{font-size:20px;line-height:1.15;letter-spacing:-.3px}
 /* instalada en el iPhone (compañeros), la hora y la batería salen en blanco: en claro, una franja oscura detrás para que se lean */
 @media(display-mode:standalone){html[data-q][data-p][data-modo=claro] :is(.top,.ruta)::before{content:"";position:absolute;inset:0 0 auto;height:env(safe-area-inset-top);background:#3a3a46}}
+html[data-q][data-p] .trn li:not(.yo) button{background:linear-gradient(light-dark(#fff,#2e2e38),light-dark(#f1f1f6,#1c1c23))}html[data-q][data-p] .trn button{border-radius:16px;box-shadow:inset 0 1px 0 var(--al),var(--s1)}
 
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1088,7 +1097,8 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.102.0';
+const BUSCA_TREN = true;   // buscar por número de tren (v2.105.0: también en la de compañeros)
+const VERSION = '2.105.0';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1098,8 +1108,9 @@ const miRes = () => S.perfil.residencia || 'GIJON';
 const resNom = (r = miRes()) => (RESIDENCIAS.find(x => x[0] === r) || [r, r])[1];
 const resDe = g => g.residencia || 'GIJON';
 const SIN_GRAFICO = { vigor: '0000-00-00', titulo: '', tareas: {}, vacio: true };
-const graficos = () => [...[BASE, BASE2, BASE3, BASE4].filter(b => !S.graficos.some(g => g.vigor === b.vigor && resDe(g) === resDe(b))), ...S.graficos].filter(g => resDe(g) === miRes()).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
-const graficoPara = f => { const L = graficos(); let g = null; for (const x of L) if (x.vigor <= f) g = x; return g || L[0] || SIN_GRAFICO; };
+let resVista = null;   // para enseñar un turno de otra residencia con su gráfico (dlgConsulta)
+const graficos = (res = resVista || miRes()) => [...[BASE, BASE2, BASE3, BASE4].filter(b => !S.graficos.some(g => g.vigor === b.vigor && resDe(g) === resDe(b))), ...S.graficos].filter(g => resDe(g) === res).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
+const graficoPara = (f, res) => { const L = graficos(res); let g = null; for (const x of L) if (x.vigor <= f) g = x; return g || L[0] || SIN_GRAFICO; };
 /* con un gráfico nuevo, los días que ya coinciden con él dejan de salir como "distinto del gráfico" */
 function revisarDifiere() {
   let n = 0;
@@ -1744,20 +1755,24 @@ const Ruta = (() => {
 })();
 
 /* consultar una clave sin cambiar nada: se simula ese día con esa clave y se deshace */
-function dlgConsulta(clave, fecha) {
+function dlgConsulta(clave, fecha, volver, res) {
   let c = String(clave || '').trim().toUpperCase();
+  if (BUSCA_TREN && /^\d{5}$/.test(c)) return dlgTren(c, fecha || sel);
   if (/^\d{3}$/.test(c)) c = '3' + c;
   const qe = $('#qerr');
-  if (!/^\d{4}$/.test(c)) { if (qe) { qe.textContent = 'Pon una clave de 3 o 4 cifras.'; qe.hidden = false; } return; }
+  if (!/^\d{4}$/.test(c)) { if (qe) { qe.textContent = BUSCA_TREN ? 'Pon una clave de 3 o 4 cifras, o un tren de 5.' : 'Pon una clave de 3 o 4 cifras.'; qe.hidden = false; } return; }
   if (qe) qe.hidden = true;
   const f = fecha || sel, guardado = S.dias[f], selAnt = sel, tengo = resolver(f);
-  const g = graficoPara(f), t = g.tareas[c], ova = ovAsigna(c, f);
-  S.dias[f] = { codigo: c, origen: 'consulta', ...(ova ? { override: { ...tareaRes(c, f), origen: 'asigna' } } : {}) }; sel = f; calcDescansos();
+  const ova = res ? null : ovAsigna(c, f);
+  // las claves no se repiten entre residencias: si no es de la mía, se mira en las demás
+  if (BUSCA_TREN && !res && !ova && !graficoPara(f).tareas[c]) res = RESIDENCIAS.map(x => x[0]).find(r => r !== miRes() && graficoPara(f, r).tareas[c] && !graficoPara(f, r).tareas[c].salida);
+  const g = graficoPara(f, res), t = g.tareas[c];
+  S.dias[f] = { codigo: c, origen: 'consulta', ...(ova ? { override: { ...tareaRes(c, f), origen: 'asigna' } } : res && t ? { override: { ...tareaDe(c, f, res) } } : {}) }; sel = f; calcDescansos();
   let h, sigTxt = '';
   try {
-    h = htmlDia(true);
+    resVista = res || null; try { h = htmlDia(true); } finally { resVista = null; }
     const sig = resolver(addDays(f, 1));
-    if (sig.descanso && sig.descanso.desde === f) sigTxt = `<p class="${sig.descanso.efectivo < DESCANSO_ABS ? 'bad' : 'warn'}"><b>Con lo que tienes el ${esc(fechaCorta(addDays(f, 1)))} (${esc(sig.codigo || '')}): descanso de ${E.dur(sig.descanso.efectivo)}</b></p>`;
+    if (!res && sig.descanso && sig.descanso.desde === f) sigTxt = `<p class="${sig.descanso.efectivo < DESCANSO_ABS ? 'bad' : 'warn'}"><b>Con lo que tienes el ${esc(fechaCorta(addDays(f, 1)))} (${esc(sig.codigo || '')}): descanso de ${E.dur(sig.descanso.efectivo)}</b></p>`;
   } finally {
     if (guardado === undefined) delete S.dias[f]; else S.dias[f] = guardado;
     sel = selAnt; calcDescansos();
@@ -1765,9 +1780,56 @@ function dlgConsulta(clave, fecha) {
   const letra = tengo.festivo ? 'D' : LETRA[parseISO(f).getDay()];
   const avisoDia = t && t.dias && !t.dias.includes(letra) ? `<p class="warn">Ojo: la ${esc(c)} es una tarea de ${esc(t.dias)} y el ${esc(fechaCorta(f))} es ${tengo.festivo ? 'festivo (van claves de D)' : esc(letra)}.</p>` : '';
   const ahora = tengo.codigo ? `<p class="note">Ese día tienes: <b>${esc(/^\d{4}$/.test(tengo.codigo) ? tengo.codigo : (tipoTxt(tengo) || tengo.codigo))}</b>${tengo.tarea ? ' (' + esc(tengo.tarea.pres) + '–' + esc(tengo.tarea.fin) + ')' : ''}. No se cambia nada.</p>` : '<p class="note">No se cambia nada en tu calendario.</p>';
-  $('#sh-in').innerHTML = `<h3>Clave ${esc(c)} · ${esc(fechaLarga(f).toLowerCase())}</h3>${ahora}${avisoDia}${sigTxt}<div class="consulta">${h}</div><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
-  $('#sheet').classList.add('on');
+  $('#sh-in').innerHTML = `<h3>Clave ${esc(c)}${res ? ' de ' + esc(resNom(res)) : ''} · ${esc(fechaLarga(f).toLowerCase())}</h3>${ahora}${avisoDia}${sigTxt}<div class="consulta">${h}</div><div class="acts">${volver ? '<button class="btn" id="cq-b">Volver</button>' : ''}<button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sheet').classList.add('on'); $('#sh-in').scrollTop = 0;
   $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  if (volver) $('#cq-b').onclick = volver;
+}
+/* ---- buscar un tren: qué turnos lo llevan ese día y quién los hace ---- */
+function turnosDeTren(tren, f) {
+  const o = resolver(f), g = graficoPara(f), letra = o.festivo ? 'D' : LETRA[parseISO(f).getDay()], yo = normNom(S.perfil.nombre);
+  const mia = o.tarea ? o.codigo : '', todas = filasDia(f).filas,
+    // el semanal es siempre de Gijón; los cuadros compartidos, de mi residencia
+    filasDe = r => todas.filter(x => (x[3] === 'cuadro' ? miRes() : 'GIJON') === r), filas = filasDe(miRes()), soyYo = n => !!yo && normNom(n) === yo, L = [];
+  // los turnos del gráfico para ese día y, además, todo lo que esté asignado aunque sea una clave de otro día
+  const claves = new Set([...Object.values(g.tareas).filter(t => !t.salida && t.dias && t.dias.includes(letra)).map(t => t.clave), ...filas.map(x => x[0]), mia].filter(Boolean));
+  for (const c of claves) {
+    const t = c === mia ? o.tarea : tareaRes(c, f), segs = t ? (t.segs || []).filter(s => String(s.tren) === tren) : []; if (!segs.length) continue;
+    const de = filas.filter(x => x[0] === c), quien = de.filter(x => !soyYo(x[1])).map(x => ({ n: x[1], cuadro: x[3] === 'cuadro' }));
+    L.push({ c, t, segs, res: '', yo: c === mia, quien, dejado: c !== mia && de.some(x => soyYo(x[1])) });
+  }
+  // un tren puede empezarlo uno de aquí y seguirlo otro de Pravia o El Berrón: también se mira en sus gráficos
+  const lleva = t => !t.salida && t.dias && (t.segs || []).some(s => String(s.tren) === tren), fuera = RESIDENCIAS.map(x => x[0]).filter(r => r !== miRes() && !graficoPara(f, r).vacio);
+  for (const r of fuera) {
+    const suyas = filasDe(r), T = graficoPara(f, r).tareas;
+    for (const c of new Set([...Object.keys(T).filter(k => T[k].dias && T[k].dias.includes(letra)), ...suyas.map(x => x[0])])) {
+      const t = tareaDe(c, f, r); if (!t || c === mia || !(t.segs || []).some(s => String(s.tren) === tren)) continue;
+      L.push({ c, t, segs: t.segs.filter(s => String(s.tren) === tren), res: r, quien: suyas.filter(x => x[0] === c && !soyYo(x[1])).map(x => ({ n: x[1] })) });
+    }
+  }
+  const m = h => (E.toMin(h) + 1260) % 1440;   // el día de trenes empieza a las 3:00
+  L.sort((a, b) => m(a.segs[0].dep) - m(b.segs[0].dep) || a.c.localeCompare(b.c));
+  // si ese día no sale, en qué otros días del gráfico lo hace
+  const otros = L.length ? [] : ['', ...fuera].flatMap(r => Object.values((r ? graficoPara(f, r) : g).tareas).filter(lleva).map(t => ({ clave: t.clave, dias: t.dias, res: r }))).sort((a, b) => 'LMXJVSD'.indexOf(a.dias[0]) - 'LMXJVSD'.indexOf(b.dias[0]) || a.clave.localeCompare(b.clave));
+  return { L, otros, fuera, letra, festivo: o.festivo, asigna: filas.some(x => x[3] !== 'cuadro') };
+}
+/* la tarea de una clave de otra residencia; si es de Gijón, con el horario especial del asigna si lo hay */
+function tareaDe(c, f, r) { const antes = resVista; resVista = r; try { const t = graficoPara(f).tareas[c]; return t && t.salida ? null : (r === 'GIJON' ? tareaRes(c, f) : t) || null; } finally { resVista = antes; } }
+function dlgTren(tren, f) {
+  const qe = $('#qerr'); if (qe) qe.hidden = true;
+  const R = turnosDeTren(tren, f), est = e => esc(E.ST_NAME[e] || e), todas = [miRes(), ...R.fuera].map(r => resNom(r)).join(', ').replace(/, ([^,]*)$/, ' ni de $1').replace(/, /g, ', de ');
+  const letraRes = r => r ? `<i class="lr" title="${esc(resNom(r))}" aria-label="${esc(resNom(r))}">${esc(resNom(r).replace(/^El /, '')[0])}</i>` : '';
+  const quien = x => x.res ? (x.quien.length ? x.quien.map(q => esc(q.n)).join(', ') : esc(resNom(x.res)) + ' <span class="note">(sin asigna en la app)</span>') : x.yo ? 'Tú' + (x.quien.length ? ` <span class="note">(en el asigna, ${x.quien.map(q => esc(q.n)).join(', ')})</span>` : '')
+    : x.quien.length ? x.quien.map(q => esc(q.n) + (q.cuadro ? ' <i class="cu">cuadro</i>' : '')).join(', ')
+    : `<span class="note">${x.dejado ? 'Salías tú en el asigna, pero lo has cambiado' : R.asigna ? 'No sale nadie en el asigna' : miRes() !== 'GIJON' ? 'Sin asigna de ' + esc(resNom()) + ' en la app' : 'Sin asigna de ese día'}</span>`;
+  let h = R.L.map((x, k) => `<li class="${x.yo ? 'yo' : ''}"><button data-k="${k}"><b>${esc(x.c)}${letraRes(x.res)}</b><span class="hr">${esc(x.t.pres)}–${esc(x.t.fin)}</span><span class="nm">${quien(x)}</span>${x.segs.map(s => `<small>${s.tipo === 'V' ? 'De viajero' : 'Conduce'} · ${est(s.orig)} → ${est(s.dest)} · ${esc(s.dep)}–${esc(s.arr)}</small>`).join('')}</button></li>`).join('');
+  if (h) h = `<ul class="trn">${h}</ul><p class="note">Toca un turno para verlo entero.${R.asigna || miRes() !== 'GIJON' || !R.L.some(x => !x.res && !x.yo && !x.quien.length) ? '' : ' Los nombres aparecen cuando se carga el asigna de ese día.'}</p>`;
+  else if (R.otros.length) h = `<p>Ese día no lo lleva ningún turno de ${esc(todas)}${R.festivo ? ' (es festivo: van los turnos de D)' : ''}.</p><p class="note">En el gráfico sale en: ${R.otros.map(t => `<b>${esc(t.clave)}</b>${letraRes(t.res)} (${esc(t.dias)})`).join(', ')}.</p>`;
+  else h = `<p>El ${esc(tren)} no sale en ningún turno de ${esc(todas)}.</p><p class="note">Puede llevarlo otra residencia de la que no tengo el gráfico. Mira también que el número esté bien.</p>`;
+  $('#sh-in').innerHTML = `<h3>Tren ${esc(tren)} · ${esc(fechaLarga(f).toLowerCase())}</h3>${h}<div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sheet').classList.add('on'); $('#sh-in').scrollTop = 0;
+  $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  $('#sh-in').querySelectorAll('.trn [data-k]').forEach(b => b.onclick = () => { const x = R.L[+b.dataset.k]; dlgConsulta(x.c, f, () => dlgTren(tren, f), x.res || undefined); });
 }
 
 function statsAnio(y) {
@@ -1840,11 +1902,11 @@ function renderDat() {
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
   h += renderCompartir();
-  h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
-    <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
+  h += `<div class="card"><h3>${BUSCA_TREN ? 'Consultar un turno o un tren' : 'Consultar un turno'}</h3><p class="note">${BUSCA_TREN ? 'Con una clave ves el turno. Con un tren, qué turno lo lleva y quién lo hace ese día.' : 'Mira qué es una clave antes de aceptar un cambio.'} No toca tu calendario.</p>
+    <div class="cons"><div><label class="f" for="qcl">${BUSCA_TREN ? 'Clave o tren' : 'Clave'}</label><input id="qcl" type="text" inputmode="numeric" maxlength="${BUSCA_TREN ? 5 : 4}" placeholder="${BUSCA_TREN ? '3345 o 70404' : '3345'}" autocomplete="off"></div>
     <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
     <p class="note bad" id="qerr" hidden></p>
-    <div class="acts"><button class="btn p" data-a="consulta">Ver turno</button></div></div>`;
+    <div class="acts"><button class="btn p" data-a="consulta">${BUSCA_TREN ? 'Buscar' : 'Ver turno'}</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
     <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
