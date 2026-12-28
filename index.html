@@ -596,6 +596,101 @@ html[data-p] .leg2{display:grid;gap:9px;margin:16px 4px 4px;font-size:14px;line-
 .par button{border:0;background:light-dark(#efe8f7,#382f42);color:light-dark(#4b3a7c,#d6c8ec);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:75px;height:62px;border-radius:16px;font-size:12.5px;font-weight:600}
 .par svg{width:24px;height:24px}
 
+/* ===== Pulido (28/12/2026), la V1 de las dos apps: 12 entre bloques, 18 dentro, radio 24 fuera y 16 dentro; fondo neutro, un solo color para lo que pide atención ===== */
+.hoyb{display:none}.pil{display:contents}
+:root[data-q][data-q][data-q][data-q][data-q]{--bg:light-dark(#f1f1f4,#0b0b0f);--b0:light-dark(#fff,#17171c);--card:light-dark(#fff,#17171c);--ink:light-dark(#0b0b0e,#f4f4f6);--mute:light-dark(#62626e,#a3a3ae);--sep:light-dark(#e2e2e9,#2a2a32);--line:var(--sep);--brand:var(--bg);--onbrand:var(--ink);--ibg:var(--b0);--hi:transparent;
+--li:#c3adff;--lix:#17122b;--sel:light-dark(#e6ddfb,#3a3157);--selx:light-dark(#3d2878,#e4d9ff);--v2cell:light-dark(#fff,#17171c);--v2head:light-dark(#e6e6ec,#26262e)}
+html[data-q] body{background:var(--bg)}
+html[data-q] main{padding:12px 16px}
+/* cabecera: el título sobre el fondo, sin banda de color */
+html[data-q][data-p] .top{background:var(--bg)!important;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:calc(12px + env(safe-area-inset-top)) 16px 4px}
+html[data-q][data-p] .top h1{font-size:26px;letter-spacing:-.6px;line-height:1.15}html[data-q] .top small{opacity:1;color:var(--mute)}
+html[data-q] #prev{order:1}html[data-q] #next{order:2}html[data-q] #hoy{display:none}
+html[data-q][data-p] .ib{background:var(--b0);border:1px solid var(--sep);border-radius:22px;width:44px;color:var(--ink)}
+/* tarjetas */
+html[data-q][data-p] .card,html[data-q][data-p] #v-res>.card.mc:first-child{border-radius:24px;padding:18px;margin:0 0 12px;background:var(--b0);border-color:var(--sep);box-shadow:none}
+html[data-q] .previa{margin-top:12px!important}
+html[data-q] .cal{gap:6px}
+html[data-q] .fxh{padding:10px 18px}html[data-q] .fxb{padding:18px 18px 0}html[data-q] .fxl{padding:4px 18px 10px}html[data-q] .fxv{padding:4px 18px 0}
+html[data-q][data-p] .card:has(>.dls){padding:6px 18px}
+html[data-q][data-p] #v-res>.gt+.card{padding:6px 18px;margin:0 0 12px}
+html[data-q] .gt{margin:18px 18px 8px!important}
+html[data-q] .dl{padding:12px 0}
+html[data-q][data-p] .filas{padding:0;margin:0 0 12px}html[data-q] .fila{padding:8px 18px;min-height:58px}html[data-q] .fila .ic{border-radius:10px}html[data-q] .fila.yo .ic{border-radius:16px}
+html[data-q] .dentro{padding:0 18px 18px;background:light-dark(#f7f7fa,#121216)}
+/* lo que pide atención, y solo eso */
+html[data-q] .dl:has(>b.bad){background:var(--li);color:var(--lix);border:0;border-radius:16px;padding:14px;margin:8px -4px}html[data-q] .dl:has(>b.bad) *{color:var(--lix)!important}html[data-q] .dl:has(>b.bad)+.dl{border-top:0}html[data-q] .dl:has(>b.bad) .lm{background:#17122b33}html[data-q] .dl:has(>b.bad) .lm i{background:var(--lix)}
+html[data-q] #v-res .dl>b.warn{color:var(--ink)}
+/* botones */
+html[data-q][data-p] .btn{border-radius:16px}html[data-q][data-p] .btn.p{background:var(--ink);color:var(--bg);border-radius:25px}
+html[data-q] .trio{gap:12px;margin-top:12px}html[data-q] .trio button{border-radius:24px;padding:14px 6px 12px}html[data-q] .par button{border-radius:16px;background:var(--sel);color:var(--selx)}
+html[data-q][data-p] input,html[data-q][data-p] select{border-radius:16px}
+/* menú de píldora y botón de hoy */
+html[data-q][data-p] .tabs{left:16px;right:16px;max-width:440px;display:flex;gap:8px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-q] .pil{display:flex;flex:1;justify-content:space-between;height:60px;padding:6px;border-radius:30px;background:var(--b0);border:1px solid var(--sep);box-shadow:0 8px 24px light-dark(rgba(20,20,40,.14),rgba(0,0,0,.4))}
+html[data-q][data-p] .pil button{flex:0 1 60px;min-height:0;height:46px;padding:0;border-radius:23px;flex-direction:row;gap:8px;font-size:0;color:var(--mute)}
+html[data-q][data-p] .pil button.on{flex:0 0 auto;padding:0 18px 0 14px;font-size:15px;background:var(--ink);color:var(--bg)}
+html[data-q] .pil svg{width:22px;height:22px;flex:none}
+html[data-q][data-p] .tabs .hoyb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;flex:0 0 60px;min-height:0;height:60px;border:0;border-radius:30px;padding:0;background:linear-gradient(120deg,#c3adff,#f7a8cf 45%,#ffb48a);color:#17122b;box-shadow:0 8px 24px light-dark(rgba(20,20,40,.14),rgba(0,0,0,.4));font-size:11px;font-weight:600;line-height:1.1}
+html[data-q] .hoyb b{font-size:21px;font-weight:800;letter-spacing:-.5px}
+html:not([data-q]) .tabs .hoyb{display:none!important}
+html[data-q] .top .row{min-height:48px}
+html[data-q][data-p] input,html[data-q][data-p] select,html[data-q][data-p] textarea{background:light-dark(#fff,#0f0f13)!important}
+html[data-q] .dl>span:first-child{letter-spacing:-.25px;text-wrap:balance}html[data-q] .dl{column-gap:8px}
+:root[data-q][data-q][data-q][data-q][data-q]{--brand2:light-dark(#6b4fb8,#9a7bea);--acc:#c3adff}
+html[data-q] .fxb:last-child{padding-bottom:18px}
+/* hojas */
+html[data-q][data-p] .sheet .in{background:light-dark(#f6f6f9,#141418)!important;border:1px solid var(--sep);border-bottom:0;border-radius:24px 24px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+html[data-q][data-p] .sheet .card{border-radius:16px}
+html[data-q][data-p] .picks button{border-radius:14px;min-height:42px;padding:4px 12px;background:var(--b0)}html[data-q][data-p] .picks button.on{background:var(--ink);color:var(--bg)}
+html[data-q] :focus-visible{outline-color:#b8a4ff}
+/* residencia: el color queda en la marca de la izquierda */
+html[data-q] .resl li{padding:11px 8px 11px 10px!important;border-bottom:1px solid var(--sep);background:none!important}html[data-q] .resl li.yo{background:var(--sel)!important;color:var(--selx);border-radius:14px;border-bottom-color:transparent}
+/* interruptores de dos o tres opciones */
+html[data-q][data-p] :is(.seg3,.seg2){border-radius:23px;background:var(--sep);padding:3px;border:0}html[data-q][data-p] :is(.seg3,.seg2) button{border-radius:20px}
+html[data-q][data-p] .seg3 [aria-pressed=true],html[data-q][data-p] .seg2 button.on{background:var(--ink);color:var(--bg)}
+/* hoja de ruta */
+html[data-q] .rsel{background:var(--sep)}html[data-q] .rsel i{background:var(--ink)}html[data-q] .rsel button[aria-pressed=true]{color:var(--bg)}
+html[data-q] .rpx{border-radius:24px;padding:14px 18px;background:var(--b0);border-color:var(--sep)}html[data-q] .rfal{background:var(--li);color:var(--lix)}
+html[data-q] .ryo,html[data-q] .mov .rasa{background:light-dark(#7a55e0,#c3adff)}html[data-q] .ryo{box-shadow:0 0 0 5px color-mix(in srgb,#9a7bea 35%,transparent)}
+html[data-q] .rcer{width:44px;height:44px;margin-left:0;font-size:26px;border-radius:22px;background:var(--b0)!important;border:1px solid var(--sep)!important}
+html[data-q] .ruta .rgua{border-radius:22px;background:var(--ink);color:var(--bg)}
+/* ===== relieve (elegido por Alvaro, 28/12/2026) ===== */
+:root{--al:light-dark(#fff,#ffffff26);--s1:0 1px 2px light-dark(#1c1c3a26,#000b),0 5px 11px light-dark(#1c1c3a21,#0009);--s2:0 1px 2px light-dark(#1c1c3a1f,#000a),0 8px 18px light-dark(#1c1c3a1f,#000a),0 22px 44px light-dark(#1c1c3a1f,#000a);--hun:inset 0 2px 4px light-dark(#1c1c3a2e,#000c),inset 0 0 0 1px light-dark(#1c1c3a0a,#0006),0 1px 0 light-dark(#fff,#ffffff14)}
+/* la luz viene de arriba */
+:root[data-q][data-q][data-q][data-q][data-q][data-q][data-q]{--bg:light-dark(#e6e6ed,#131318);--sep:light-dark(#dcdce5,#363641);--b0:light-dark(#fff,#24242c);--card:light-dark(#fff,#24242c);--v2cell:light-dark(#fff,#24242c);--v2head:light-dark(#e6e6ec,#34343f)}
+html[data-q][data-q][data-p] :is(.card,.filas,.previa){background-image:linear-gradient(light-dark(#fff,#30303a),light-dark(#fafafc,#212128) 180px)!important;border-color:light-dark(#fff,#3a3a46)!important;box-shadow:inset 0 1px 0 var(--al),var(--s2)!important}
+html[data-q][data-q][data-p] .d:not(.out){box-shadow:var(--s1)}
+html[data-q][data-q] .d:not(.out) .n{box-shadow:inset 0 1px 0 light-dark(#ffffffb0,#ffffff24)}
+html[data-q][data-q][data-p] .d.sel{box-shadow:0 2px 4px light-dark(#4b35702e,#000a),0 10px 22px color-mix(in srgb,var(--v2selbd) 55%,transparent)!important;transform:translateY(-2px)}
+html[data-q][data-q] .fxh{background-image:linear-gradient(light-dark(#ffffff70,#ffffff1f),transparent);box-shadow:inset 0 1px 0 var(--al)}
+html[data-q][data-q][data-p] .pil{background:linear-gradient(light-dark(#fff,#3a3a46),light-dark(#f3f3f7,#26262e));border-color:light-dark(#fff,#34343f);box-shadow:inset 0 1px 0 var(--al),0 2px 4px light-dark(#1c1c3a1f,#0009),0 14px 34px light-dark(#1c1c3a38,#000c)}
+html[data-q][data-q][data-p] .tabs .hoyb{box-shadow:inset 0 1px 0 #fff9,0 2px 4px #0003,0 12px 26px light-dark(#d77fb466,#c77fb440)}
+html[data-q][data-q][data-p] .ib{background:linear-gradient(light-dark(#fff,#3a3a46),light-dark(#f3f3f7,#26262e));box-shadow:inset 0 1px 0 var(--al),var(--s1)}
+html[data-q][data-q][data-p] .sheet .in{box-shadow:inset 0 1px 0 var(--al),0 -18px 50px light-dark(#1c1c3a33,#000c)}
+/* lo que se toca sobresale y lo que se rellena va hundido */
+html[data-q][data-q][data-p] :is(.btn.p,.pil button.on,.rgua){background:linear-gradient(light-dark(#40404a,#fff),light-dark(#0b0b0e,#d3d3dc));box-shadow:inset 0 1px 0 light-dark(#ffffff4d,#fff),inset 0 -2px 3px light-dark(#0006,#0000001f),0 2px 3px light-dark(#0005,#0008),0 6px 12px light-dark(#0b0b0e30,#0007)}
+html[data-q][data-q][data-p] :is(.trio button,.btn:not(.p),.picks button:not(.on)){background:linear-gradient(light-dark(#fff,#2e2e38),light-dark(#f1f1f6,#1c1c23));box-shadow:inset 0 1px 0 var(--al),inset 0 -2px 2px light-dark(#1c1c3a0f,#0005),var(--s1)}
+html[data-q][data-q][data-p] :is(.par button,.fila .ic){background:linear-gradient(light-dark(#f3edff,#4d4272),light-dark(#d9cdf6,#2f2747));box-shadow:inset 0 1px 0 light-dark(#fff,#ffffff33),inset 0 -2px 2px light-dark(#3d287814,#0004),0 1px 2px light-dark(#3d287833,#0008),0 4px 9px light-dark(#3d28781f,#0006)}
+html[data-q][data-q][data-p] :is(input:not([type=checkbox]):not([type=file]),select,textarea){box-shadow:var(--hun);border-color:transparent}
+html[data-q][data-q][data-p] :is(.seg3,.seg2,.rsel,.lm){box-shadow:var(--hun)}
+html[data-q][data-q][data-p] :is(.seg3 [aria-pressed=true],.seg2 button.on,.rsel i){background:linear-gradient(light-dark(#40404a,#fff),light-dark(#0b0b0e,#d3d3dc));box-shadow:inset 0 1px 0 light-dark(#ffffff4d,#fff),0 2px 4px #0006}
+html[data-q][data-q] .bz .ax{height:10px;top:12px;border-radius:5px;box-shadow:var(--hun);background:light-dark(#e6e6ed,#0e0e12)}
+html[data-q][data-q] .bs:not(.V,.AC,.SC){background:linear-gradient(color-mix(in srgb,var(--c) 78%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 82%,#000));box-shadow:inset 0 1px 0 #ffffff73,0 2px 3px #0004,0 5px 9px color-mix(in srgb,var(--c) 32%,transparent)}
+html[data-q][data-q] .fxn{box-shadow:var(--hun)}
+html[data-q][data-q][data-p] .d:not(.out){box-shadow:inset 0 -3px 0 light-dark(#1c1c3a12,#0005),0 2px 0 light-dark(#cfcfda,#000),var(--s1)}
+/* las casillas, con la misma luz que las fichas */
+html[data-q][data-modo=oscuro][data-q][data-p] .d:not(.out,.sel,.man){border-color:#ffffff1c}html[data-q][data-modo=oscuro][data-q][data-p] .d.t-MIL:not(.sel){border-color:var(--mil7)}html[data-q][data-modo=oscuro][data-q][data-p] .d.t-DD:not(.sel){border-color:var(--v2dtx)}
+html[data-q][data-q] .d:not(.out,.hoy) .n{background-image:linear-gradient(light-dark(#ffffff80,#ffffff1f),transparent)}
+html[data-q][data-q][data-p] :is(.dentro,.sheet) :is(.card,.previa){background-image:none!important;border-color:transparent!important;box-shadow:none!important}
+/* Residencia y Cambiar, con aire a los lados del texto */
+html[data-q][data-p] .pcab{gap:8px}html[data-q] .par{gap:6px}html[data-q] .pcab .pr{column-gap:7px}html[data-q][data-p] .par button{width:78px;padding:0;font-size:11.5px;letter-spacing:-.1px}
+/* el rayado del 7mil, visible sobre la casilla más clara del relieve */
+html[data-q][data-p][data-modo=oscuro] .d.t-MIL:not(.sel){background:repeating-linear-gradient(135deg,var(--v2cell) 0 6px,#393444 6px 10px)}
+html[data-q][data-p] .pcab .pc.lt{font-size:20px;line-height:1.15;letter-spacing:-.3px}
+/* instalada en el iPhone (compañeros), la hora y la batería salen en blanco: en claro, una franja oscura detrás para que se lean */
+@media(display-mode:standalone){html[data-q][data-p][data-modo=claro] :is(.top,.ruta)::before{content:"";position:absolute;inset:0 0 auto;height:env(safe-area-inset-top);background:#3a3a46}}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -993,7 +1088,7 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.99.6';
+const VERSION = '2.102.0';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -1345,9 +1440,9 @@ function htmlDia(consulta) {
       const ln = E.linea(s), sv = sivDe(s, sel);
       const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? (s.tren==='TX' ? 'En taxi' : 'De viajero') : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
       const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
-      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small>${rt && rt.seg[i] ? `<small class="rtd">${esc(rt.seg[i])}</small>` : ''}</span><span class="tr">${s.tren==='TX' ? 'Taxi' : s.tipo==='T'||s.tipo==='V' ? Ruta.boton(s, sel, (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : ''), consulta ? -1 : i)+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
+      h += `<li data-t="${rt ? rt.real[i][0] : rel(s.dep)}" data-a="${rt ? rt.real[i][1] : rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small>${rt && rt.seg[i] ? `<small class="rtd">${esc(rt.seg[i])}</small>` : ''}</span><span class="tr">${s.tren==='TX' ? 'Taxi' : s.tipo==='T'||s.tipo==='V' ? Ruta.boton(s, sel, (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : ''), consulta ? -1 : i)+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
     });
-    h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
+    h += `<li data-t="${rt?.hasta ?? rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small>${rt && rt.tarde ? `<small class="rtd">Con el retraso, a las ${rt.tarde}</small>` : ''}</span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
   if (consulta) return h + '</div>';
   h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
@@ -1483,7 +1578,10 @@ const Ruta = (() => {
   // lo que se ve en la lista de la vista Día
   function enDia(f) {
     const T = turno(f); if (!T || !T.L.some(x => x.ret || x.her)) return null;
-    return { avisos: T.avisos, seg: T.L.map(x => !x.ret ? (x.her ? `Puesto en hora (venía ${espera(x.her)} tarde)` : '') : x.man != null
+    // horas reales en minutos desde la presentación: con ellas se va apagando el turno, y no con las previstas
+    const base = E.toMin(T.t.pres), hasta = T.o.rec.finReal ? null : T.fin - base;
+    return { real: T.L.map(x => [x.sale - base, x.fin - base]), hasta, tarde: hasta !== null && T.fin !== T.finPrev ? E.fmt(T.fin) : '',
+      avisos: T.avisos, seg: T.L.map(x => !x.ret ? (x.her ? `Puesto en hora (venía ${espera(x.her)} tarde)` : '') : x.man != null
       ? (x.fin === x.b ? 'Llega a su hora' : `${espera(Math.abs(x.fin - x.b))} de ${x.fin > x.b ? 'retraso' : 'adelanto'} · llega a las ${E.fmt(x.fin)}`) : `Sale a las ${E.fmt(x.sale)}, ${espera(x.ret)} tarde`) };
   }
 
@@ -2534,9 +2632,9 @@ async function cambioGrupo(viejo) {
 let ultTap = 0;
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.v && t.parentElement.classList.contains('tabs')) {
+  if (t.dataset.v && t.closest('.tabs')) {
     if (t.dataset.v === vista) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tocar la pestaña en la que ya estás → arriba del todo
-    vista = t.dataset.v; render(); return;
+    vista = t.dataset.v; render(); window.scrollTo({ top: 0, behavior: 'instant' }); return; // cada pantalla empieza arriba
   }
   if (t.classList.contains('d') && t.dataset.f) {
     const f = t.dataset.f, now = Date.now();
@@ -2822,8 +2920,10 @@ document.addEventListener('change', e => {
 });
 
 window.__T = { S, Ruta, E, publicarSemanal, recibirSemanal, cifrarGrupo, descifrarGrupo, iniciarCuadros, subirCuadro, recibirCuadros, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
-/* diseño V1 (el de siempre) o V2 (casillas tipo ficha), en las dos apps (V1 por defecto) */
-const esV2 = () => S.perfil.diseno === 'v2';
+/* diseño V1 o V2 (casillas tipo ficha), en las dos apps, V1 por defecto. Desde el 28/12/2026 V1 es el pulido
+   (pulido.js y pulido.css), que se apoya en el V2. Con PULIDA a false, V1 vuelve a ser el de antes */
+const PULIDA = true;
+const esV2 = () => PULIDA || S.perfil.diseno === 'v2';
 function aplicarDiseno() {
   if (esV2()) document.documentElement.dataset.v2 = '1'; else delete document.documentElement.dataset.v2;
   try { localStorage.setItem('turnos-diseno', S.perfil.diseno || 'v1'); } catch {}
@@ -2844,7 +2944,7 @@ function aplicarTema(t) {
    sustituida llama a la original de app.js, y la app queda como en la v2.91, menos los teléfonos */
 const PR = document.documentElement;
 const nuevo = () => PR.dataset.p === '1';
-try { if (localStorage.getItem('turnos-diseno') === 'v2') PR.dataset.p = '1'; } catch {}
+try { if (PULIDA || localStorage.getItem('turnos-diseno') === 'v2') PR.dataset.p = '1'; } catch {}
 const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC = {
   reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', tren: '<rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 10.5h12M8.5 20l1.5-3.5M15.5 20 14 16.5"/>',
@@ -2875,15 +2975,20 @@ function fxCab(o, consulta) {
   return h;
 }
 /* barra del turno a escala, con las horas de cada tren */
-function fxBarra(t, an, fin) {
+// con retraso apuntado, los trenes y el refrigerio van a su hora real
+function fxBarra(t, an, fin, rt) {
   const base = E.toMin(t.pres), rel = x => { let m = E.toMin(x) - base; if (m < -60) m += 1440; return m; };
   let W = E.toMin(fin) - base; if (W <= 0) W += 1440;
+  if (rt && rt.hasta > W) { W = rt.hasta; fin = E.fmt(base + W); }
   const p = m => (m / W * 100).toFixed(2), rf = an.refrigerio;
   let h = `<div class="bz" data-w="${W}" aria-hidden="true"><div class="ax"></div>`;
-  if (rf) h += `<div class="brf" style="left:${p(rf.desde - base)}%;width:${p(rf.min)}%"><span>${E.dur(rf.min)}</span></div>`;
-  for (const s of t.segs) { const a = rel(s.dep), b = rel(s.arr); h += `<div class="bs ${s.tipo}" style="left:${p(a)}%;width:max(4px,calc(${p(b - a)}% - 2px));--c:${COLOR[E.linea(s)]}"></div>`; }
+  if (rf) {
+    const i = rt ? t.segs.findIndex(s => pausaEn(an, s) === rf) : -1, a = i > 0 ? rt.real[i - 1][1] : rf.desde - base, m = i > 0 ? rt.real[i][0] - a : rf.min;
+    if (m > 0) h += `<div class="brf" style="left:${p(a)}%;width:${p(m)}%"><span>${E.dur(m)}</span></div>`;
+  }
+  for (const [i, s] of t.segs.entries()) { const [a, b] = rt ? rt.real[i] : [rel(s.dep), rel(s.arr)]; h += `<div class="bs ${s.tipo}" style="left:${p(a)}%;width:max(4px,calc(${p(b - a)}% - 2px));--c:${COLOR[E.linea(s)]}"></div>`; }
   h += '<div class="bh">';
-  for (let m = Math.ceil((base + W * .115) / 60) * 60; m < base + W * .885; m += 60) h += `<span style="left:${p(m - base)}%">${Math.floor(m / 60) % 24}</span>`;
+  for (let m = Math.ceil((base + W * .15) / 60) * 60; m < base + W * .86; m += 60) h += `<span style="left:${p(m - base)}%">${Math.floor(m / 60) % 24}</span>`;
   return h + `<span class="e0">${esc(t.pres)}</span><span class="e1">${esc(fin)}</span></div></div>`;
 }
 function relDe(t) { return x => { let m = E.toMin(x) - E.toMin(t.pres); if (m < 0) m += 1440; return m; }; }
@@ -2903,11 +3008,12 @@ function fxLista(o, consulta) {
   h += `<li class="ex" data-t="0"><span class="tm">${esc(t.pres)}</span><span class="tx">Presentación en ${nomEst(t.segs[0].orig)}</span><span></span></li>`;
   t.segs.forEach((s, i) => {
     const p = i > 0 && pausaEn(an, s), ref = p && an.refrigerio === p, q = queHace(s);
-    if (p) h += `<li class="pz${ref ? ' ref' : ''}"><span></span><span>${ref ? 'Refrigerio' : 'Parada'} de ${E.dur(p.min)} en ${nomEst(p.est)}</span><span></span></li>`;
+    const m = p && rt ? rt.real[i][0] - rt.real[i - 1][1] : null, queda = m !== null && m !== p.min ? ` · ${m > 0 ? 'queda en ' + E.dur(m) : 'sin parada'}` : '';
+    if (p) h += `<li class="pz${ref ? ' ref' : ''}"><span></span><span>${ref ? 'Refrigerio' : 'Parada'} de ${E.dur(p.min)} en ${nomEst(p.est)}${queda}</span><span></span></li>`;
     const ruta = s.orig === s.dest ? nomEst(s.orig) : `${nomEst(s.orig)} <i class="fle">→</i> ${nomEst(s.dest)}`;
-    h += `<li class="sg" data-t="${rel(s.dep)}" data-a="${rel(s.arr)}" style="--c:${COLOR[E.linea(s)]}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b>${ruta}</b><small>${q ? q + ' · ' : ''}${s.tipo === 'SC' || s.tipo === 'AC' ? 'hasta las' : 'llega'} ${esc(s.arr)}${s.nota ? ' · ' + esc(s.nota) : ''}</small>${rt && rt.seg[i] ? `<small class="rtd">${esc(rt.seg[i])}</small>` : ''}</span><span class="tr">${numTren(s, i, consulta)}</span></li>`;
+    h += `<li class="sg" data-t="${rt ? rt.real[i][0] : rel(s.dep)}" data-a="${rt ? rt.real[i][1] : rel(s.arr)}" style="--c:${COLOR[E.linea(s)]}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b>${ruta}</b><small>${q ? q + ' · ' : ''}${s.tipo === 'SC' || s.tipo === 'AC' ? 'hasta las' : 'llega'} ${esc(s.arr)}${s.nota ? ' · ' + esc(s.nota) : ''}</small>${rt && rt.seg[i] ? `<small class="rtd">${esc(rt.seg[i])}</small>` : ''}</span><span class="tr">${numTren(s, i, consulta)}</span></li>`;
   });
-  return h + `<li class="ex" data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx">Fin del turno</span><span></span></li></ul>`;
+  return h + `<li class="ex" data-t="${rt?.hasta ?? rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx">Fin del turno${rt && rt.tarde ? `<small class="rtd">Con el retraso, a las ${rt.tarde}</small>` : ''}</span><span></span></li></ul>`;
 }
 /* límites y cuentas: una línea por dato */
 function fxDatos(o) {
@@ -2942,7 +3048,7 @@ htmlDia = function (consulta) {
   if (r.etiqueta && !t) av += `<p class="note">${esc(r.etiqueta)}</p>`;
   if (o.tipo === 'VACIO') av += '<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>';
   let h = `<article class="card fx ${claseFx(o)}">${fxCab(o, consulta)}`;
-  if (t && an) h += fxBarra(t, an, r.finReal || t.fin);
+  if (t && an) h += fxBarra(t, an, r.finReal || t.fin, rt);
   h += '</div>' + (av ? `<div class="fxv">${av}</div>` : '');
   if (r.nota && !consulta) h += `<p class="fxn">${esc(r.nota)}</p>`;
   if (t && an) h += `<div class="fxl">${fxLista(o, consulta)}</div>`;
@@ -3165,7 +3271,36 @@ aplicarDiseno = function () {
   iconos(); aplicarTema();
 };
 
-try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
+/* ===== Diseño pulido (28/12/2026): la V1 de las dos apps =====
+   Es el V2 (html[data-p]) con otra piel: html[data-q] y pulido.css. Con V2 elegido no se pone data-q y nada cambia */
+const pulido = () => PR.dataset.q === '1';
+const ponPulido = v2 => { if (v2) delete PR.dataset.q; else PR.dataset.q = '1'; };
+try { ponPulido(localStorage.getItem('turnos-diseno') === 'v2'); } catch {}
+
+/* menú de píldora y botón de hoy (en V2 la píldora es display:contents y el botón no se ve) */
+const barraP = $('.tabs'), pil = document.createElement('div'), hoyb = document.createElement('button');
+pil.className = 'pil'; pil.append(...barraP.children);
+hoyb.className = 'hoyb'; hoyb.type = 'button'; barraP.append(pil, hoyb);
+// siempre a la vista Día de hoy, estés donde estés
+hoyb.onclick = () => { if (vista !== 'dia') $('.tabs [data-v=dia]').click(); $('#hoy').click(); window.scrollTo(0, 0); };
+const ponHoy = () => { const d = new Date().getDate(); if (hoyb.dataset.d === String(d)) return; hoyb.dataset.d = d; hoyb.innerHTML = `<b>${d}</b>Hoy`; hoyb.setAttribute('aria-label', 'Ir a hoy, día ' + d); };
+ponHoy();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ponHoy(); });
+const render1 = render;
+render = function () { render1(); ponHoy(); };
+
+const aplicarTema1 = aplicarTema;
+aplicarTema = function (t) {
+  aplicarTema1(t); if (!pulido()) return;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = PR.dataset.modo === 'claro' ? '#e6e6ed' : '#131318';
+};
+const aplicarDiseno1 = aplicarDiseno;
+aplicarDiseno = function () { ponPulido(S.perfil.diseno === 'v2'); aplicarDiseno1(); };
+// los nombres largos (licencias, bajas…) van más pequeños para no llegar a los botones
+const renderPrevia1 = renderPrevia;
+renderPrevia = function () { renderPrevia1(); const c = $('#previa .pcab .pc'); if (c) c.classList.toggle('lt', c.textContent.trim().length > 7); };
+
+try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (PULIDA || localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
 Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); iniciarCuadros(); });
 }
 
