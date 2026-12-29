@@ -28,7 +28,8 @@ const BASE3 = expand(JSON.parse(document.getElementById('grafico-base3').textCon
 const BASE4 = expand(JSON.parse(document.getElementById('grafico-base4').textContent)); // El Berrón, en vigor 13/04/2026
 
 const SOLO = !!window.__SOLO;
-const VERSION = '2.89';
+const BUSCA_TREN = true;   // buscar por número de tren (v2.105.0: también en la de compañeros)
+const VERSION = '2.107.0';
 let S = { perfil:{ nombre:'', matricula:'' }, dias:{}, cambios:[], graficos:[] };
 let vista = 'cal', mes = (() => { const d = new Date(); return { y:d.getFullYear(), m:d.getMonth() }; })(), sel = iso(new Date());
 
@@ -38,8 +39,9 @@ const miRes = () => S.perfil.residencia || 'GIJON';
 const resNom = (r = miRes()) => (RESIDENCIAS.find(x => x[0] === r) || [r, r])[1];
 const resDe = g => g.residencia || 'GIJON';
 const SIN_GRAFICO = { vigor: '0000-00-00', titulo: '', tareas: {}, vacio: true };
-const graficos = () => [...[BASE, BASE2, BASE3, BASE4].filter(b => !S.graficos.some(g => g.vigor === b.vigor && resDe(g) === resDe(b))), ...S.graficos].filter(g => resDe(g) === miRes()).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
-const graficoPara = f => { const L = graficos(); let g = null; for (const x of L) if (x.vigor <= f) g = x; return g || L[0] || SIN_GRAFICO; };
+let resVista = null;   // para enseñar un turno de otra residencia con su gráfico (dlgConsulta)
+const graficos = (res = resVista || miRes()) => [...[BASE, BASE2, BASE3, BASE4].filter(b => !S.graficos.some(g => g.vigor === b.vigor && resDe(g) === resDe(b))), ...S.graficos].filter(g => resDe(g) === res).sort((a,b)=> a.vigor < b.vigor ? -1 : 1);
+const graficoPara = (f, res) => { const L = graficos(res); let g = null; for (const x of L) if (x.vigor <= f) g = x; return g || L[0] || SIN_GRAFICO; };
 /* con un gráfico nuevo, los días que ya coinciden con él dejan de salir como "distinto del gráfico" */
 function revisarDifiere() {
   let n = 0;
@@ -61,75 +63,155 @@ function revisarDifiere() {
   return n;
 }
 
-/* ---------- guardado: db por persona, si no localStorage ---------- */
+/*PROTECCION*/
+/* ---------- guardado: db por persona, si no localStorage ----------
+   v2.107.0: no se escribe en la cuenta hasta haberla leído; cada guardado se hace sobre lo que hay en ese momento en la cuenta
+   (así dos aparatos no se pisan) y lo que no se haya podido guardar queda apuntado en 'turnos-pend' y se reintenta */
 const Store = {
-  db: null, uid: null, puedeCompartir: false, cola: Promise.resolve(), sucio: new Set(), ultimo: {},
+  db: null, uid: null, puedeCompartir: false, cola: Promise.resolve(), sucio: new Set(), base0: {}, perfil0: '{}', pend: {}, nInt: 0,
   base() { return `data/users/${this.uid}`; },
   async init() {
     try { if (SOLO && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
-    try { const l = localStorage.getItem('turnos-estado'); if (l) { Object.assign(S, JSON.parse(l)); if (revisarDifiere()) localStorage.setItem('turnos-estado', JSON.stringify(S)); } } catch {}
+    let crudo = null, bien = false;
+    try { crudo = localStorage.getItem('turnos-estado'); } catch {}
+    if (crudo) try { const l = limpiarEstado(JSON.parse(crudo)); if (l) { Object.assign(S, l); bien = true; } } catch {}
+    if (crudo && !bien) try { localStorage.setItem('turnos-estado-roto', crudo); } catch {}
+    if (SOLO) await this.recupera(bien);
+    if (revisarDifiere()) this.local();
+    this.foto(S.dias); this.perfil0 = JSON.stringify(S.perfil);
+    try { const p = JSON.parse(localStorage.getItem('turnos-pend') || '{}'); if (esObj(p)) this.pend = p; } catch {}
     render();
+    if (SOLO) return this.aviso();
+    await this.conectar();
+  },
+  // el móvil ha perdido o estropeado lo guardado: se coge la copia que hay aparte
+  async recupera(bien) {
+    let u = null; try { u = await Promise.race([Copias.lee('ultima'), new Promise(r => setTimeout(() => r(null), 2500))]); } catch {}
+    if (!u || !(u.ts > (bien ? S.ts || 0 : 0) || (!bien && Object.keys(u.dias || {}).length))) return;
+    const l = limpiarEstado(u); if (!l || !Object.keys(l.dias).length) return;
+    delete l.fecha; Object.assign(S, l); this.local();
+    Avisos.recu = 'Este móvil había perdido tus turnos y los he recuperado de la copia automática. Échales un vistazo.';
+  },
+  async conectar() {
+    if (this.db || this.conectando) return; this.conectando = true;
     try {
       const db = await claude.use('db'), user = await claude.use('user');
       const uid = user && await user.id();
-      if (!db || !uid) return this.aviso();
-      this.db = db; this.uid = uid;
+      if (!db || !uid) { avisa('cuenta', 'No puedo entrar en tu cuenta: lo que cambies se queda solo en este aparato. Cierra la app y vuelve a abrirla.'); return this.aviso(); }
+      this.uid = uid;
       try { this.puedeCompartir = !!(await user.canEdit()); } catch {}
       const to = setTimeout(() => this.aviso('No se pudo conectar con tus datos guardados todavía.'), 10000);
-      const snap = await db.doc(`${this.base()}/estado`).get();
-      const años = await db.collection(this.base()).get();
-      const comp = await db.doc('compartido/graficos').get();
-      const priv = await db.doc(`${this.base()}/graficos`).get();
-      clearTimeout(to);
-      let dias = {};
-      if (snap.exists) { const d = snap.data(); S.perfil = d.perfil || S.perfil; S.cambios = JSON.parse(d.cambios || '[]'); try { S.contactos = JSON.parse(d.contactos || '{}'); } catch {} try { S.residencia = JSON.parse(d.residencia || '{}'); } catch {} if (d.dias) { dias = JSON.parse(d.dias); this.sucio.add('migrar'); } }
-      for (const doc of años.docs) if (/^anio-\d{4}$/.test(doc.id)) { const x = JSON.parse(doc.data().dias || '{}'); Object.assign(dias, x); this.ultimo[doc.id] = doc.data().dias; }
-      if (snap.exists || años.docs.some(d => /^anio-/.test(d.id))) S.dias = dias;
-      else if (Object.keys(S.dias).length) this.sucio.add('estado');
+      let snap, años, comp, priv;
+      try { [snap, años, comp, priv] = await Promise.all([db.doc(`${this.base()}/estado`).get(), db.collection(this.base()).get(), db.doc('compartido/graficos').get(), db.doc(`${this.base()}/graficos`).get()]); } finally { clearTimeout(to); }
+      const d = snap.exists ? snap.data() : {}, dias = {}, hayAnio = años.docs.some(x => /^anio-/.test(x.id));
+      for (const x of años.docs) if (/^anio-\d{4}$/.test(x.id)) Object.assign(dias, JSON.parse(x.data().dias || '{}'));
+      const cambios = JSON.parse(await estira(d.cambios) || '[]'), contactos = JSON.parse(await estira(d.contactos) || '{}'), residencia = JSON.parse(await estira(d.residencia) || '{}');
       const lista = [];
-      if (comp.exists) for (const g of JSON.parse(comp.data().lista || '[]')) lista.push({ ...g, compartido: true });
-      if (priv.exists) for (const g of JSON.parse(priv.data().lista || '[]')) if (!lista.some(x => x.vigor === g.vigor)) lista.push(g);
-      S.graficos = lista;
+      if (comp.exists) for (const g of JSON.parse(await estira(comp.data().lista) || '[]')) lista.push({ ...g, compartido: true });
+      if (priv.exists) for (const g of JSON.parse(await estira(priv.data().lista) || '[]')) if (!lista.some(x => x.vigor === g.vigor && resDe(x) === resDe(g))) lista.push(g);
+      // a partir de aquí ya está todo leído
+      const difs = this.difs(), perfilMio = this.perfilCambiado(), mios = S.cambios || [], prim = !snap.exists && !hayAnio;
+      if (prim) for (const f in S.dias) difs[f] = S.dias[f];
+      const L = limpiarEstado({ perfil: { ...(d.perfil || (prim ? S.perfil : {})), ...perfilMio }, dias, cambios, contactos, residencia, graficos: lista });
+      this.foto(L.dias); this.perfil0 = JSON.stringify(d.perfil || {});
+      if (d.dias) { const v = limpiarDias(JSON.parse(d.dias)); for (const f in v) if (!L.dias[f]) difs[f] = v[f]; }
+      Object.assign(S, L); this.aplica(S.dias, difs);
+      if (Object.keys(difs).length || prim) S.cambios = this.une(L.cambios, mios);
+      this.pend = difs; this.db = db;
       if (revisarDifiere()) this.sucio.add('estado');
-      $('#modo').textContent = 'Guardado en tu cuenta';
-      if (this.sucio.size) this.guardar(['estado']);
-      render();
-    } catch (e) { this.aviso(); }
+      $('#modo').textContent = 'Guardado en tu cuenta'; avisa('cuenta', '');
+      if (this.sucio.size || Object.keys(difs).length || Object.keys(perfilMio).length) this.guardar(['estado']); else this.local();
+      render(); setTimeout(() => Copias.diaria().catch(() => {}), 3000);
+    } catch (e) {
+      this.aviso(); avisa('cuenta', 'No he podido leer tu cuenta. Ves lo último que había en este aparato; lo que cambies se subirá cuando vuelva la conexión.');
+      const n = this.nCon = (this.nCon || 0) + 1; if (n < 8) setTimeout(() => this.conectar().then(() => { if (this.db) alEntrar(); }), Math.min(60000, 3000 * 2 ** n));
+    } finally { this.conectando = false; }
   },
   aviso(t) { $('#modo').textContent = t || (SOLO ? 'Guardado en este móvil.' : 'Guardado solo en este navegador'); },
+  foto(dias) { this.base0 = {}; for (const f in dias) this.base0[f] = JSON.stringify(dias[f]); },
+  // días cambiados aquí que la cuenta aún no tiene (null = borrado)
+  difs() {
+    const o = { ...this.pend };
+    for (const f in S.dias) if (f in o || JSON.stringify(S.dias[f]) !== this.base0[f]) o[f] = S.dias[f];
+    for (const f in this.base0) if (!S.dias[f]) o[f] = null;
+    return o;
+  },
+  aplica(dias, difs) { for (const f in difs) if (difs[f]) dias[f] = difs[f]; else delete dias[f]; return dias; },
+  perfilCambiado() { const a = JSON.parse(this.perfil0), o = {}; for (const k in S.perfil) if (JSON.stringify(S.perfil[k]) !== JSON.stringify(a[k])) o[k] = S.perfil[k]; return o; },
+  une(a, b) { const m = new Map(); for (const c of [...a, ...b]) m.set([c.ts, c.fecha, c.a, c.motivo].join('|'), c); return [...m.values()].sort((x, y) => (x.ts || 0) - (y.ts || 0)); },
+  local() {
+    S.ts = Math.max(Date.now(), (S.ts || 0) + 1); let ok = true;   // siempre hacia delante, aunque el reloj del móvil cambie
+    try { localStorage.setItem('turnos-estado', JSON.stringify(S)); }
+    catch { // sin sitio: primero fuera lo que se puede volver a bajar
+      try { localStorage.setItem('turnos-estado', JSON.stringify({ ...S, residencia: {}, cuadros: [], cuadrosFuera: [], semanalesVistos: [] })); } catch { ok = false; } }
+    if (SOLO) avisa('sitio', ok ? '' : 'El móvil no deja guardar (memoria llena o navegación privada). Descarga una copia en Datos y libera espacio.');
+    Copias.espejo(); return ok;
+  },
   guardar(que = ['estado']) {
     clearTimeout(this._tc); this._tc = setTimeout(() => subirCuadro().catch(() => {}), 4000);
     que.forEach(q => this.sucio.add(q));
-    try { localStorage.setItem('turnos-estado', JSON.stringify(S)); } catch {}
+    this.local();
+    if (SOLO) return;
+    this.pend = this.difs(); try { if (Object.keys(this.pend).length) localStorage.setItem('turnos-pend', JSON.stringify(this.pend)); else localStorage.removeItem('turnos-pend'); } catch {}
     if (!this.db) return;
-    clearTimeout(this.t);
-    this.t = setTimeout(() => {
-      const pend = [...this.sucio]; this.sucio.clear();
-      this.cola = this.cola.then(async () => {
-        try {
-          if (pend.includes('estado') || pend.includes('migrar')) {
-            const porAño = {};
-            for (const f in S.dias) (porAño['anio-' + f.slice(0,4)] = porAño['anio-' + f.slice(0,4)] || {})[f] = S.dias[f];
-            for (const k of Object.keys(this.ultimo)) if (!porAño[k]) porAño[k] = {};
-            for (const k in porAño) {
-              const txt = JSON.stringify(porAño[k]);
-              if (this.ultimo[k] === txt) continue;
-              await this.db.doc(`${this.base()}/${k}`).set({ dias: txt });
-              this.ultimo[k] = txt;
-            }
-            await this.db.doc(`${this.base()}/estado`).set({ perfil: S.perfil, cambios: JSON.stringify(S.cambios.slice(-600)), contactos: JSON.stringify(S.contactos || {}), residencia: JSON.stringify(S.residencia || {}) });
-          }
-          if (pend.includes('graficos')) {
-            const comp = S.graficos.filter(g => g.compartido), priv = S.graficos.filter(g => !g.compartido);
-            if (this.puedeCompartir) await this.db.doc('compartido/graficos').set({ lista: JSON.stringify(comp.map(({compartido, ...g}) => g)) });
-            await this.db.doc(`${this.base()}/graficos`).set({ lista: JSON.stringify(priv) });
-          }
-          $('#modo').textContent = 'Guardado en tu cuenta';
-        } catch (e) { $('#modo').textContent = 'No se pudo guardar en tu cuenta (' + (e && e.code || 'error') + '). Queda en este navegador.'; }
-      });
-    }, 600);
+    clearTimeout(this.t); this.t = setTimeout(() => this.ya(), 600);
+  },
+  // guardar ahora mismo (también al salir de la app, sin esperar los 0,6 s)
+  ya() {
+    clearTimeout(this.t); this.t = null; if (SOLO) return Copias.espejoYa(); if (!this.db || !this.sucio.size) return this.cola;
+    const que = [...this.sucio]; this.sucio.clear();
+    return this.cola = this.cola.then(async () => {
+      try {
+        if (que.includes('estado')) await this.subeEstado();
+        if (que.includes('graficos')) {
+          const comp = S.graficos.filter(g => g.compartido), priv = S.graficos.filter(g => !g.compartido);
+          if (this.puedeCompartir) await this.db.doc('compartido/graficos').set({ lista: await encoge(JSON.stringify(comp.map(({compartido, ...g}) => g))) });
+          await this.db.doc(`${this.base()}/graficos`).set({ lista: await encoge(JSON.stringify(priv)) });
+        }
+        this.nInt = 0; $('#modo').textContent = 'Guardado en tu cuenta'; avisa('guardar', '');
+      } catch (e) {
+        que.forEach(q => this.sucio.add(q)); this.nInt++;
+        $('#modo').textContent = 'No se pudo guardar en tu cuenta (' + (e && e.code || 'error') + '). Queda en este aparato y lo vuelvo a intentar.';
+        avisa('guardar', 'Tus últimos cambios aún no están en tu cuenta. No los pierdes: lo sigo intentando.');
+        if (this.nInt < 8) { clearTimeout(this.t); this.t = setTimeout(() => this.ya(), Math.min(120000, 5000 * 2 ** this.nInt)); }
+      }
+    });
+  },
+  async subeEstado() {
+    const difs = this.difs(), años = [...new Set(Object.keys(difs).map(f => f.slice(0, 4)))];
+    for (const y of años) {
+      const ref = this.db.doc(`${this.base()}/anio-${y}`), s = await ref.get(), hay = limpiarDias(s.exists ? JSON.parse(s.data().dias || '{}') : {}), mios = {};
+      for (const f in difs) if (f.startsWith(y)) mios[f] = difs[f];
+      const antes = JSON.stringify(hay), todo = this.aplica({ ...hay }, mios), txt = JSON.stringify(todo);
+      if (txt !== antes) await ref.set({ dias: txt });
+      // lo que otro aparato cambió entretanto entra aquí; lo tocado mientras se guardaba, no se pisa
+      for (const f of new Set([...Object.keys(this.base0), ...Object.keys(todo)])) if (f.startsWith(y)) {
+        const mio = S.dias[f] ? JSON.stringify(S.dias[f]) : undefined, sub = f in mios ? (mios[f] ? JSON.stringify(mios[f]) : undefined) : this.base0[f];
+        if (mio === sub) { if (todo[f]) S.dias[f] = todo[f]; else delete S.dias[f]; }
+        if (todo[f]) this.base0[f] = JSON.stringify(todo[f]); else delete this.base0[f];
+        delete this.pend[f];
+      }
+    }
+    const ref = this.db.doc(`${this.base()}/estado`), s = await ref.get(), d = s.exists ? s.data() : {};
+    const perfil = { ...(d.perfil || {}), ...this.perfilCambiado() }, P = JSON.stringify(perfil);
+    const cambios = this.vaciar ? S.cambios : this.une(JSON.parse(await estira(d.cambios) || '[]'), S.cambios);
+    const contactos = { ...JSON.parse(await estira(d.contactos) || '{}'), ...(S.contactos || {}) }, residencia = { ...JSON.parse(await estira(d.residencia) || '{}'), ...(S.residencia || {}) }, lim = addDays(iso(new Date()), -40);
+    for (const f of Object.keys(residencia)) if (f < lim) delete residencia[f];
+    const { dias: _viejo, ...resto } = d;
+    await ref.set({ ...resto, perfil, cambios: JSON.stringify(cambios.slice(-600)), contactos: await encoge(JSON.stringify(contactos)), residencia: await encoge(JSON.stringify(residencia)) });
+    this.vaciar = false; this.perfil0 = P;
+    this.pend = this.difs(); try { if (Object.keys(this.pend).length) localStorage.setItem('turnos-pend', JSON.stringify(this.pend)); else localStorage.removeItem('turnos-pend'); } catch {}
+    this.local();
   }
 };
+const salir = () => { Store.ya(); };
+// la app abierta en dos pestañas del mismo móvil: la que se queda atrás coge lo de la otra en vez de pisarlo
+addEventListener('storage', e => {
+  if (!SOLO || e.key !== 'turnos-estado' || !e.newValue) return;
+  try { const l = limpiarEstado(JSON.parse(e.newValue)); if (!l || !((l.ts || 0) > (S.ts || 0))) return; Object.assign(S, l); if (!$('#sheet').classList.contains('on') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) render(); } catch {}
+});
+addEventListener('pagehide', salir); document.addEventListener('visibilitychange', () => { if (document.hidden) salir(); else if (!SOLO) { if (!Store.db) { Store.nCon = 0; Store.conectar().then(() => { if (Store.db) alEntrar(); }); } else if (Store.sucio.size) { Store.nInt = 0; Store.ya(); } } });
+addEventListener('online', () => { if (!SOLO && Store.db && Store.sucio.size) { Store.nInt = 0; Store.ya(); } });
 
 /* ---------- SIV (número que se mete en el tren) y semidirectos a Laviana ---------- */
 const SIV = { 'GB-OV': '3300', 'OV-GB': '3301', 'GB-LA': '3303', 'LA-GB': '3302', 'GB-LA SD': '3355', 'LA-GB SD': '3374' };
@@ -153,13 +235,18 @@ function plazoMil(fecha, codigo) {
   const h = +codigo.slice(1,3);
   return h < 14 ? new Date(parseISO(addDays(fecha,-1)).setHours(19,0,0,0)) : new Date(parseISO(fecha).setHours(10,0,0,0));
 }
+// un día que no se puede leer sale con aviso, sin tumbar el calendario
 function resolver(fecha) {
+  try { return resolver1(fecha); }
+  catch { const r = S.dias[fecha] || {}; return { fecha, rec: esObj(r) ? r : {}, k: { tipo: 'OTRO' }, tipo: 'OTRO', codigo: String(r.codigo || ''), tarea: null, an: null, flags: [{ t: 'No puedo leer los datos de este día. Vuelve a ponerlo con Cambiar turno.', c: 'b' }] }; }
+}
+function resolver1(fecha) {
   const r = S.dias[fecha] || {};
   const g = graficoPara(fecha);
   const k = E.clasificar(r.codigo, r.etiqueta, g);
   const o = { fecha, rec: r, k, tipo: k.tipo, codigo: r.codigo || '', tarea: null, an: null, flags: [] };
-  if (r.override) o.tarea = r.override;
-  else if (k.tipo === 'TURNO' || k.tipo === 'SC') o.tarea = k.tarea;
+  if (tareaOk(r.override)) o.tarea = r.override;
+  else if (k.tipo === 'TURNO' || k.tipo === 'SC') { const ova = r.codigo && ovAsigna(r.codigo, fecha); o.tarea = ova ? tareaRes(r.codigo, fecha) : k.tarea; } // v2.99.3: horario especial del asigna (Navidad…) aunque el día se cambiara a mano
   else if (k.tipo === 'MIL') o.tarea = E.tareaMil(k);
   if ((k.tipo === 'TURNO') && !k.tarea && !r.override && r.origenDetalle !== 'la app anterior' && r.origen !== 'historico') o.flags.push(graficoPara(fecha).vacio ? { t:'Sin cuadro de tareas de '+resNom(), c:'w' } : { t:'La clave '+r.codigo+' no está en el gráfico', c:'b' });
   if (r.milOrig) {
@@ -294,6 +381,8 @@ function renderCal() {
   if (SOLO && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches)
     b.unshift('Ábrela desde el icono de tu pantalla de inicio (Compartir → Añadir a pantalla de inicio). En Safari o desde un enlace de WhatsApp los datos no se guardan en el mismo sitio y se pueden perder.');
   if (!graficos().length) b.push(`Aún no hay cuadro de tareas de ${resNom()}. Súbelo en Datos → "Gráfico de tareas nuevo (PDF)". Mientras tanto verás tus claves, pero sin horarios ni trenes.`);
+  b.unshift(...Object.values(Avisos));
+  if (!Object.keys(FESTIVOS).some(f => f.startsWith(mes.y + '-')) && mes.y >= 2026) b.push(`La app todavía no tiene los festivos de ${mes.y}: los días festivos de ese año no salen marcados.`);
   $('#banner').innerHTML = b.map(x=>`<div class="banner">${esc(x)}</div>`).join('');
   const vac = !Object.keys(S.dias).length;
   $('#vacio').style.display = vac ? 'block' : 'none';
@@ -368,6 +457,8 @@ function htmlDia(consulta) {
     </div>`;
     h += timeline(t, an);
     const rel = x => { let m = E.toMin(x) - E.toMin(t.pres); if (m < 0) m += 1440; return m; };
+    const rt = consulta ? null : Ruta.enDia(sel);
+    if (rt) for (const a of rt.avisos) h += `<p class="bad"><b>${esc(a)}</b></p>`;
     h += `<ul class="segs" data-f="${esc(sel)}" data-p="${esc(t.pres)}">`;
     h += `<li data-t="0"><span class="tm">${esc(t.pres)}</span><span class="tx"><b>Presentación</b> en ${esc(E.ST_NAME[t.segs[0].orig]||t.segs[0].orig)}<small>Toma</small></span><span></span></li>`;
     t.segs.forEach((s, i) => {
@@ -378,9 +469,9 @@ function htmlDia(consulta) {
       const ln = E.linea(s), sv = sivDe(s, sel);
       const qu = s.tipo==='T' ? 'Conduces' : s.tipo==='V' ? (s.tren==='TX' ? 'En taxi' : 'De viajero') : s.tipo==='AC' ? 'Actividad complementaria' : 'Reserva';
       const ruta = s.orig === s.dest ? esc(E.ST_NAME[s.orig]||s.orig) : `${esc(E.ST_NAME[s.orig]||s.orig)} → ${esc(E.ST_NAME[s.dest]||s.dest)}`;
-      h += `<li data-t="${rel(s.dep)}" data-a="${rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small></span><span class="tr">${s.tren==='TX' ? 'Taxi' : s.tipo==='T'||s.tipo==='V' ? (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : '')+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
+      h += `<li data-t="${rt ? rt.real[i][0] : rel(s.dep)}" data-a="${rt ? rt.real[i][1] : rel(s.arr)}"><span class="tm">${esc(s.dep)}</span><span class="tx"><b><span class="dot" style="background:${COLOR[ln]}"></span>${qu}</b> ${ruta}<small>llegada ${esc(s.arr)}${s.nota?' · '+esc(s.nota):''}</small>${rt && rt.seg[i] ? `<small class="rtd">${esc(rt.seg[i])}</small>` : ''}</span><span class="tr">${s.tren==='TX' ? 'Taxi' : s.tipo==='T'||s.tipo==='V' ? Ruta.boton(s, sel, (s.tipo==='V'?'V':'')+esc(s.tren)+(sv && sv.sd ? ' SD' : ''), consulta ? -1 : i)+(sv && sv.siv ? '<small class="siv">SIV '+esc(sv.siv)+'</small>' : '') : esc(s.tipo)}</span></li>`;
     });
-    h += `<li data-t="${rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small></span><span></span></li></ul>`;
+    h += `<li data-t="${rt?.hasta ?? rel(r.finReal || t.fin)}"><span class="tm">${esc(r.finReal || t.fin)}</span><span class="tx"><b>Finalización</b><small>Deje</small>${rt && rt.tarde ? `<small class="rtd">Con el retraso, a las ${rt.tarde}</small>` : ''}</span><span></span></li></ul>`;
   } else if (o.tipo === 'VACIO') h += `<p class="note">No hay datos para este día. Importa tu mensual o pon la clave a mano.</p>`;
   if (consulta) return h + '</div>';
   h += `<div class="acts"><button class="btn p" data-a="cambiar">Cambiar turno</button>`;
@@ -394,21 +485,26 @@ function htmlDia(consulta) {
   h += '</div>';
   return h;
 }
+/*RUTA*/
 /* consultar una clave sin cambiar nada: se simula ese día con esa clave y se deshace */
-function dlgConsulta(clave, fecha) {
+function dlgConsulta(clave, fecha, volver, res) {
   let c = String(clave || '').trim().toUpperCase();
+  if (BUSCA_TREN && /^\d{5}$/.test(c)) return dlgTren(c, fecha || sel);
   if (/^\d{3}$/.test(c)) c = '3' + c;
   const qe = $('#qerr');
-  if (!/^\d{4}$/.test(c)) { if (qe) { qe.textContent = 'Pon una clave de 3 o 4 cifras.'; qe.hidden = false; } return; }
+  if (!/^\d{4}$/.test(c)) { if (qe) { qe.textContent = BUSCA_TREN ? 'Pon una clave de 3 o 4 cifras, o un tren de 5.' : 'Pon una clave de 3 o 4 cifras.'; qe.hidden = false; } return; }
   if (qe) qe.hidden = true;
   const f = fecha || sel, guardado = S.dias[f], selAnt = sel, tengo = resolver(f);
-  const g = graficoPara(f), t = g.tareas[c], ova = ovAsigna(c, f);
-  S.dias[f] = { codigo: c, origen: 'consulta', ...(ova ? { override: { ...tareaRes(c, f), origen: 'asigna' } } : {}) }; sel = f; calcDescansos();
+  const ova = res ? null : ovAsigna(c, f);
+  // las claves no se repiten entre residencias: si no es de la mía, se mira en las demás
+  if (BUSCA_TREN && !res && !ova && !graficoPara(f).tareas[c]) res = RESIDENCIAS.map(x => x[0]).find(r => r !== miRes() && graficoPara(f, r).tareas[c] && !graficoPara(f, r).tareas[c].salida);
+  const g = graficoPara(f, res), t = g.tareas[c];
+  S.dias[f] = { codigo: c, origen: 'consulta', ...(ova ? { override: { ...tareaRes(c, f), origen: 'asigna' } } : res && t ? { override: { ...tareaDe(c, f, res) } } : {}) }; sel = f; calcDescansos();
   let h, sigTxt = '';
   try {
-    h = htmlDia(true);
+    resVista = res || null; try { h = htmlDia(true); } finally { resVista = null; }
     const sig = resolver(addDays(f, 1));
-    if (sig.descanso && sig.descanso.desde === f) sigTxt = `<p class="${sig.descanso.efectivo < DESCANSO_ABS ? 'bad' : 'warn'}"><b>Con lo que tienes el ${esc(fechaCorta(addDays(f, 1)))} (${esc(sig.codigo || '')}): descanso de ${E.dur(sig.descanso.efectivo)}</b></p>`;
+    if (!res && sig.descanso && sig.descanso.desde === f) sigTxt = `<p class="${sig.descanso.efectivo < DESCANSO_ABS ? 'bad' : 'warn'}"><b>Con lo que tienes el ${esc(fechaCorta(addDays(f, 1)))} (${esc(sig.codigo || '')}): descanso de ${E.dur(sig.descanso.efectivo)}</b></p>`;
   } finally {
     if (guardado === undefined) delete S.dias[f]; else S.dias[f] = guardado;
     sel = selAnt; calcDescansos();
@@ -416,9 +512,57 @@ function dlgConsulta(clave, fecha) {
   const letra = tengo.festivo ? 'D' : LETRA[parseISO(f).getDay()];
   const avisoDia = t && t.dias && !t.dias.includes(letra) ? `<p class="warn">Ojo: la ${esc(c)} es una tarea de ${esc(t.dias)} y el ${esc(fechaCorta(f))} es ${tengo.festivo ? 'festivo (van claves de D)' : esc(letra)}.</p>` : '';
   const ahora = tengo.codigo ? `<p class="note">Ese día tienes: <b>${esc(/^\d{4}$/.test(tengo.codigo) ? tengo.codigo : (tipoTxt(tengo) || tengo.codigo))}</b>${tengo.tarea ? ' (' + esc(tengo.tarea.pres) + '–' + esc(tengo.tarea.fin) + ')' : ''}. No se cambia nada.</p>` : '<p class="note">No se cambia nada en tu calendario.</p>';
-  $('#sh-in').innerHTML = `<h3>Clave ${esc(c)} · ${esc(fechaLarga(f).toLowerCase())}</h3>${ahora}${avisoDia}${sigTxt}<div class="consulta">${h}</div><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
-  $('#sheet').classList.add('on');
+  $('#sh-in').innerHTML = `<h3>Clave ${esc(c)}${res ? ' de ' + esc(resNom(res)) : ''} · ${esc(fechaLarga(f).toLowerCase())}</h3>${ahora}${avisoDia}${sigTxt}<div class="consulta">${h}</div><div class="acts">${volver ? '<button class="btn" id="cq-b">Volver</button>' : ''}<button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sheet').classList.add('on'); $('#sh-in').scrollTop = 0;
   $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  if (volver) $('#cq-b').onclick = volver;
+}
+/* ---- buscar un tren: qué turnos lo llevan ese día y quién los hace ---- */
+function turnosDeTren(tren, f) {
+  const o = resolver(f), g = graficoPara(f), letra = o.festivo ? 'D' : LETRA[parseISO(f).getDay()], yo = normNom(S.perfil.nombre);
+  const mia = o.tarea ? o.codigo : '', todas = filasDia(f).filas.map(x => [x[0], x[1], x[3] === 'cuadro', x[3] === 'cuadro' ? miRes() : 'GIJON']);   // el semanal es siempre de Gijón
+  const vistos = new Set(todas.map(x => normNom(x[1])));
+  for (const c of S.cuadrosFuera || []) if (/^\d{4}$/.test(c.dias[f] || '') && !vistos.has(normNom(c.nombre))) todas.push([c.dias[f], c.nombre, true, c.res]);
+  const filas = todas.filter(x => x[3] === miRes()), soyYo = n => !!yo && normNom(n) === yo, L = [];
+  // los turnos del gráfico para ese día y, además, todo lo que esté asignado aunque sea una clave de otro día
+  const claves = new Set([...Object.values(g.tareas).filter(t => !t.salida && t.dias && t.dias.includes(letra)).map(t => t.clave), ...filas.map(x => x[0]), mia].filter(Boolean));
+  for (const c of claves) {
+    const t = c === mia ? o.tarea : tareaRes(c, f), segs = t ? (t.segs || []).filter(s => String(s.tren) === tren) : []; if (!segs.length) continue;
+    const de = todas.filter(x => x[0] === c), quien = de.filter(x => !soyYo(x[1])).map(x => ({ n: x[1], cuadro: x[2] }));
+    L.push({ c, t, segs, res: '', yo: c === mia, quien, dejado: c !== mia && de.some(x => soyYo(x[1])) });
+  }
+  // un tren puede empezarlo uno de aquí y seguirlo otro de Pravia o El Berrón: también se mira en sus gráficos
+  const lleva = t => !t.salida && t.dias && (t.segs || []).some(s => String(s.tren) === tren), fuera = RESIDENCIAS.map(x => x[0]).filter(r => r !== miRes() && !graficoPara(f, r).vacio);
+  for (const r of fuera) {
+    const T = graficoPara(f, r).tareas;
+    for (const c of new Set([...Object.keys(T).filter(k => T[k].dias && T[k].dias.includes(letra)), ...todas.map(x => x[0]).filter(c => r === 'GIJON' || T[c])])) {
+      const t = tareaDe(c, f, r); if (!t || c === mia || L.some(x => x.c === c) || !(t.segs || []).some(s => String(s.tren) === tren)) continue;
+      L.push({ c, t, segs: t.segs.filter(s => String(s.tren) === tren), res: r, quien: todas.filter(x => x[0] === c && !soyYo(x[1])).map(x => ({ n: x[1], cuadro: x[2] })) });
+    }
+  }
+  const m = h => (E.toMin(h) + 1260) % 1440;   // el día de trenes empieza a las 3:00
+  L.sort((a, b) => m(a.segs[0].dep) - m(b.segs[0].dep) || a.c.localeCompare(b.c));
+  // si ese día no sale, en qué otros días del gráfico lo hace
+  const otros = L.length ? [] : ['', ...fuera].flatMap(r => Object.values((r ? graficoPara(f, r) : g).tareas).filter(lleva).map(t => ({ clave: t.clave, dias: t.dias, res: r }))).sort((a, b) => 'LMXJVSD'.indexOf(a.dias[0]) - 'LMXJVSD'.indexOf(b.dias[0]) || a.clave.localeCompare(b.clave));
+  return { L, otros, fuera, letra, festivo: o.festivo, asigna: filas.some(x => !x[2]) };
+}
+/* la tarea de una clave de otra residencia; si es de Gijón, con el horario especial del asigna si lo hay */
+function tareaDe(c, f, r) { const antes = resVista; resVista = r; try { const t = graficoPara(f).tareas[c]; return t && t.salida ? null : (r === 'GIJON' ? tareaRes(c, f) : t) || null; } finally { resVista = antes; } }
+function dlgTren(tren, f) {
+  const qe = $('#qerr'); if (qe) qe.hidden = true;
+  const R = turnosDeTren(tren, f), est = e => esc(E.ST_NAME[e] || e), todas = [miRes(), ...R.fuera].map(r => resNom(r)).join(', ').replace(/, ([^,]*)$/, ' ni de $1').replace(/, /g, ', de ');
+  const letraRes = r => r ? `<i class="lr" title="${esc(resNom(r))}" aria-label="${esc(resNom(r))}">${esc(resNom(r).replace(/^El /, '')[0])}</i>` : '';
+  const quien = x => x.res ? (x.quien.length ? x.quien.map(q => esc(q.n) + (q.cuadro ? ' <i class="cu">cuadro</i>' : '')).join(', ') : esc(resNom(x.res)) + ' <span class="note">(nadie ha compartido este turno)</span>') : x.yo ? 'Tú' + (x.quien.length ? ` <span class="note">(en el asigna, ${x.quien.map(q => esc(q.n)).join(', ')})</span>` : '')
+    : x.quien.length ? x.quien.map(q => esc(q.n) + (q.cuadro ? ' <i class="cu">cuadro</i>' : '')).join(', ')
+    : `<span class="note">${x.dejado ? 'Salías tú en el asigna, pero lo has cambiado' : R.asigna ? 'No sale nadie en el asigna' : miRes() !== 'GIJON' ? 'Nadie ha compartido este turno' : 'Sin asigna de ese día'}</span>`;
+  let h = R.L.map((x, k) => `<li class="${x.yo ? 'yo' : ''}"><button data-k="${k}"><b>${esc(x.c)}${letraRes(x.res)}</b><span class="hr">${esc(x.t.pres)}–${esc(x.t.fin)}</span><span class="nm">${quien(x)}</span>${x.segs.map(s => `<small>${s.tipo === 'V' ? 'De viajero' : 'Conduce'} · ${est(s.orig)} → ${est(s.dest)} · ${esc(s.dep)}–${esc(s.arr)}</small>`).join('')}</button></li>`).join('');
+  if (h) h = `<ul class="trn">${h}</ul><p class="note">Toca un turno para verlo entero.${R.asigna || miRes() !== 'GIJON' || !R.L.some(x => !x.res && !x.yo && !x.quien.length) ? '' : ' Los nombres aparecen cuando se carga el asigna de ese día.'}</p>`;
+  else if (R.otros.length) h = `<p>Ese día no lo lleva ningún turno de ${esc(todas)}${R.festivo ? ' (es festivo: van los turnos de D)' : ''}.</p><p class="note">En el gráfico sale en: ${R.otros.map(t => `<b>${esc(t.clave)}</b>${letraRes(t.res)} (${esc(t.dias)})`).join(', ')}.</p>`;
+  else h = `<p>El ${esc(tren)} no sale en ningún turno de ${esc(todas)}.</p><p class="note">Puede llevarlo otra residencia de la que no tengo el gráfico. Mira también que el número esté bien.</p>`;
+  $('#sh-in').innerHTML = `<h3>Tren ${esc(tren)} · ${esc(fechaLarga(f).toLowerCase())}</h3>${h}<div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`;
+  $('#sheet').classList.add('on'); $('#sh-in').scrollTop = 0;
+  $('#sh-no').onclick = () => $('#sheet').classList.remove('on');
+  $('#sh-in').querySelectorAll('.trn [data-k]').forEach(b => b.onclick = () => { const x = R.L[+b.dataset.k]; dlgConsulta(x.c, f, () => dlgTren(tren, f), x.res || undefined); });
 }
 
 function statsAnio(y) {
@@ -491,11 +635,11 @@ function renderDat() {
     <label class="f" for="pgrp">Contraseña de grupo (para recibir los semanales)</label><input id="pgrp" type="text" value="${esc(S.perfil.grupo||'')}" autocomplete="off" autocapitalize="off">` : ''}
     <div class="acts"><button class="btn p" data-a="perfil">Guardar perfil</button></div></div>`;
   h += renderCompartir();
-  h += `<div class="card"><h3>Consultar un turno</h3><p class="note">Mira qué es una clave antes de aceptar un cambio. No toca tu calendario.</p>
-    <div class="cons"><div><label class="f" for="qcl">Clave</label><input id="qcl" type="text" inputmode="numeric" maxlength="4" placeholder="3345" autocomplete="off"></div>
+  h += `<div class="card"><h3>${BUSCA_TREN ? 'Consultar un turno o un tren' : 'Consultar un turno'}</h3><p class="note">${BUSCA_TREN ? 'Con una clave ves el turno. Con un tren, qué turno lo lleva y quién lo hace ese día.' : 'Mira qué es una clave antes de aceptar un cambio.'} No toca tu calendario.</p>
+    <div class="cons"><div><label class="f" for="qcl">${BUSCA_TREN ? 'Clave o tren' : 'Clave'}</label><input id="qcl" type="text" inputmode="numeric" maxlength="${BUSCA_TREN ? 5 : 4}" placeholder="${BUSCA_TREN ? '3345 o 70404' : '3345'}" autocomplete="off"></div>
     <div><label class="f" for="qfe">Día</label><input id="qfe" type="date" value="${esc(sel)}"></div></div>
     <p class="note bad" id="qerr" hidden></p>
-    <div class="acts"><button class="btn p" data-a="consulta">Ver turno</button></div></div>`;
+    <div class="acts"><button class="btn p" data-a="consulta">${BUSCA_TREN ? 'Buscar' : 'Ver turno'}</button></div></div>`;
   h += `<div class="card"><h3>Importar</h3>
     <p class="note">Mensual (Notifica): pone la clave de cada día y detecta los días que no coinciden con el gráfico. Cada carga nueva sustituye lo anterior, menos lo que hayas cambiado a mano.</p>
     <div class="acts"><label class="btn p">Mensual (PDF)<input type="file" accept="application/pdf" id="f-men" hidden></label>
@@ -511,11 +655,11 @@ function renderDat() {
     `</tbody></table><p class="note">Para cada día se usa el gráfico con la fecha de entrada en vigor más reciente que no sea posterior a ese día.</p></div>`;
   { const uc = S.perfil.ultimaCopia, ult = uc ? Math.floor((Date.now() - uc) / 864e5) : null;
   h += `<div class="card" id="bk"><h3>Copia de seguridad</h3><p class="note">${esc($('#modo').textContent)}${SOLO ? ' Tus datos solo están en este móvil: guarda una copia de vez en cuando (en Archivos, iCloud o mándatela por WhatsApp).' : ''}</p>
-    <p class="note ${SOLO && Object.keys(S.dias).length && (ult === null || ult > 30) ? 'warn' : ''}">Última copia: ${ult === null ? 'ninguna' : ult === 0 ? 'hoy' : ult === 1 ? 'ayer' : 'hace ' + ult + ' días'}</p>
-    <div class="acts"><button class="btn p" data-a="bkdesc">Descargar copia</button><label class="btn">Cargar copia<input type="file" accept=".json,application/json,text/plain" id="f-bk" hidden></label><button class="btn" data-a="borrar">Borrar mis días</button></div><p class="note" id="bkmsg"></p></div>`; }
+    <p class="note ${Object.keys(S.dias).length && (ult === null || ult > 30) ? 'warn' : ''}">Última copia: ${ult === null ? 'ninguna' : ult === 0 ? 'hoy' : ult === 1 ? 'ayer' : 'hace ' + ult + ' días'}</p>
+    <div class="acts"><button class="btn p" data-a="bkdesc">Descargar copia</button><label class="btn">Cargar copia<input type="file" accept=".json,application/json,text/plain" id="f-bk" hidden></label><button class="btn" data-a="borrar">Borrar mis días</button></div><p class="note" id="bkmsg"></p><div id="autoc"></div></div>`; }
   h += `<p class="note ver">Versión ${VERSION}${SOLO ? ' · para compañeros' : ' · en Claude'}</p>`;
   $('#v-dat').innerHTML = h;
-  renderExport();
+  renderExport(); pintaCopias();
 }
 
 /* ---------- hoja (diálogo) ---------- */
@@ -560,7 +704,7 @@ function dlgCambiar() {
     <input id="cc" type="text" value="${esc(o.codigo)}" autocomplete="off" autocapitalize="characters">
     <div class="picks" id="pk">${['Descanso','DD','VA','LZ','DC','F','RM'].map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
     <label class="f" for="cl">Licencias y bajas</label><select id="cl"><option value="">Elegir…</option>${OTROS_COD.map(([c,n])=>`<option value="${esc(c)}">${esc(c)} · ${esc(n)}</option>`).join('')}</select>
-    <p class="note">Tareas de ${letra} en el gráfico:</p><div class="picks" id="pk2">${suger.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>
+    <p class="note">Tareas de ${letra} en el gráfico:</p><div class="picks" id="pk2">${suger.map(c=>`<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <label class="f" for="cm">Motivo</label><select id="cm">${['Programación','Cambio con compañero','Pinchado en reserva','Pinchado en DD','Corrección','Otro'].map(m=>`<option ${m===motivoDef?'selected':''}>${m}</option>`).join('')}</select>
     <label class="f" for="cq">Compañero (si es un cambio)</label><input id="cq" type="text" autocomplete="off">
     <p class="note" id="cinfo"></p>`, () => {
@@ -618,9 +762,11 @@ let pdfLib = null;
 function cargarPdfJs() {
   if (pdfLib) return pdfLib;
   pdfLib = new Promise((ok, ko) => {
-    const a = document.createElement('script'); a.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    a.onload = () => { const b = document.createElement('script'); b.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; b.onload = () => ok(window.pdfjsLib); b.onerror = ko; document.head.appendChild(b); };
-    a.onerror = ko; document.head.appendChild(a);
+    const a = document.createElement('script'); 
+    const PDFJS = SOLO ? 'pdf/' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';   // la de compañeros lleva el lector dentro de su web
+    const mal = () => { pdfLib = null; ko(new Error('no he podido cargar el lector de PDF. Comprueba la conexión y prueba otra vez.')); };   // sin esto, un fallo de red dejaba el lector roto hasta reabrir la app
+    a.onload = () => { const b = document.createElement('script'); b.src = PDFJS + 'pdf.min.js'; b.onload = () => window.pdfjsLib ? ok(window.pdfjsLib) : mal(); b.onerror = mal; document.head.appendChild(b); };
+    a.onerror = mal; a.src = PDFJS + 'pdf.worker.min.js'; document.head.appendChild(a);
   });
   return pdfLib;
 }
@@ -646,11 +792,14 @@ async function importarMensual(file) {
   const m = E.parseMensual(await textoPdf(await abrirPdf(file), prog));
   const fechas = Object.keys(m.dias).sort();
   if (!fechas.length) { log('No he encontrado días en este PDF. ¿Es un mensual (Notifica)?'); return; }
+  if (m.nombre && S.perfil.nombre && normNom(m.nombre) !== normNom(S.perfil.nombre) && !(await pregunta('Este mensual es de otra persona', `El PDF es de ${m.nombre} y en tu perfil pone ${S.perfil.nombre}. Si sigues, sus turnos se ponen en tu calendario.`, 'Cargarlo igualmente'))) return log(`No he cargado nada: el mensual es de ${m.nombre}.`);
+  await Copias.antes();
   if (m.nombre && !S.perfil.nombre) S.perfil.nombre = m.nombre;
-  let n = 0, sal = 0, dif = 0;
+  let n = 0, sal = 0, dif = 0, sem = 0;
   for (const f of fechas) {
     const d = m.dias[f], prev = S.dias[f] || {};
     if (prev.origen === 'manual') { sal++; continue; }
+    if (prev.origen === 'asigna') { sem++; continue; }   // el semanal y el de puente mandan sobre el mensual
     let codigo = d.codigo, etiqueta = d.etiqueta;
     const rec = { ...prev, codigo, etiqueta, origen: 'mensual', override: null, difiere: false, origenDetalle: 'el mensual' };
     if (codigo === 'LIBR' && /detra/i.test(etiqueta)) { rec.codigo = 'DD'; rec.ddOrig = true; }
@@ -668,7 +817,7 @@ async function importarMensual(file) {
     }
     S.dias[f] = rec; n++;
   }
-  log(`Listo: ${n} días cargados del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length-1])}. ${dif} distintos del gráfico. ${sal ? sal + ' días no se tocaron porque los cambiaste a mano.' : ''}`);
+  log(`Listo: ${n} días cargados del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length-1])}. ${dif} distintos del gráfico. ${sal ? sal + ' días no se tocaron porque los cambiaste a mano. ' : ''}${sem ? sem + ' días no se tocaron porque ya tienen el semanal, que manda.' : ''}`);
   const d0 = parseISO(fechas[0]); mes = { y: d0.getFullYear(), m: d0.getMonth() };
   Store.guardar(); renderDat();
 }
@@ -677,7 +826,7 @@ async function importarMensual(file) {
 function datosCopia() { return { app: 'turnos-gijon', v: 1, fecha: new Date().toISOString(), version: VERSION, perfil: S.perfil, dias: S.dias, cambios: S.cambios, contactos: S.contactos || {}, residencia: S.residencia || {}, semanalesVistos: S.semanalesVistos || [], graficos: (S.graficos || []).filter(g => !g.base) }; }
 const bkMsg = t => { const m = $('#bkmsg'); if (m) m.textContent = t; };
 async function descargarCopia() {
-  const hoy = iso(new Date()), name = `turnos-copia-${hoy}.json`, txt = JSON.stringify(datosCopia());
+  const hoy = iso(new Date()), name = `turnos-copia-${hoy}.json`, txt = JSON.stringify(copiaArchivo());
   const blob = new Blob([txt], { type: 'application/json' });
   const hecho = () => { S.perfil = { ...S.perfil, ultimaCopia: Date.now() }; Store.guardar(); renderDat(); bkMsg(`Copia guardada (${name}).`); };
   if (!SOLO) {
@@ -696,8 +845,16 @@ async function descargarCopia() {
 async function cargarCopia(file) {
   let d; try { d = JSON.parse(await file.text()); } catch { return bkMsg('Ese archivo no es una copia de la app.'); }
   if (!d || !d.dias || typeof d.dias !== 'object') return bkMsg('Ese archivo no es una copia de la app.');
-  const n = Object.keys(d.dias).length;
-  hoja(`<h3>Cargar copia</h3><p>Copia del ${esc(d.fecha ? fechaCorta(d.fecha.slice(0, 10)) : '¿?')} con ${n} días. Sustituye tus días, cambios y perfil actuales por los de la copia.</p>`, () => {
+  pideCopia(d);
+}
+// el archivo suele acabar en un WhatsApp: sin la contraseña de grupo ni los datos de los compañeros, que vuelven solos con el semanal
+function copiaArchivo() { const { grupo, compartir, compartirTodas, ...perfil } = S.perfil, { contactos, residencia, semanalesVistos, ...d } = datosCopia(); return { ...d, perfil }; }
+function pideCopia(d) {
+  d = limpiarEstado(d); const otro = d && d.perfil.nombre && S.perfil.nombre && normNom(d.perfil.nombre) !== normNom(S.perfil.nombre) ? d.perfil.nombre : '';
+  if (d) for (const k of ['compartir', 'compartirTodas', ...(otro ? ['grupo'] : [])]) delete d.perfil[k];   // cargar un archivo nunca activa compartir ni cambia de grupo a escondidas
+  const n = d ? Object.keys(d.dias).length : 0; if (!n) return bkMsg('Esa copia no tiene ningún día: no cargo nada.');
+  hoja(`<h3>Cargar copia</h3><p>Copia del ${esc(d.fecha ? fechaCorta(d.fecha.slice(0, 10)) : '¿?')} con ${n} días. ${otro ? `<b class="bad">Ojo: es de ${esc(otro)}, no tuya.</b> ` : ''}Sustituye tus días, cambios y perfil actuales por los de la copia. Lo que tienes ahora queda en las copias automáticas.</p>`, () => {
+    Copias.antes(); Store.vaciar = true;
     S.perfil = { ...S.perfil, ...(d.perfil || {}) }; S.dias = d.dias; S.cambios = d.cambios || [];
     if (d.contactos) S.contactos = d.contactos; if (d.residencia) S.residencia = d.residencia; if (d.semanalesVistos) S.semanalesVistos = d.semanalesVistos;
     const vig = new Set((S.graficos || []).map(g => resDe(g) + g.vigor)); let ng = 0; for (const g of d.graficos || []) if (g && g.vigor && g.tareas && !vig.has(resDe(g) + g.vigor)) { S.graficos.push(g); ng++; } if (ng) Store.guardar(['graficos']);
@@ -758,7 +915,8 @@ async function importarAnual(file) {
   const a = parseAnual(await textoPdf(await abrirPdf(file), prog));
   const fechas = a ? Object.keys(a.dias).sort() : [];
   if (!fechas.length) { log('No he reconocido el anual (falta "Año :" o los meses).'); return; }
-  if (a.nombre && S.perfil.nombre && normNom(a.nombre) !== normNom(S.perfil.nombre)) log(`Ojo: este anual es de ${a.nombre}, y en tu perfil pone ${S.perfil.nombre}.`);
+  if (a.nombre && S.perfil.nombre && normNom(a.nombre) !== normNom(S.perfil.nombre)) { if (!(await pregunta('Este anual es de otra persona', `El PDF es de ${a.nombre} y en tu perfil pone ${S.perfil.nombre}. Si sigues, sus turnos se ponen en tu calendario.`, 'Cargarlo igualmente'))) return log(`No he cargado nada: el anual es de ${a.nombre}.`); }
+  await Copias.antes();
   if (a.nombre && !S.perfil.nombre) S.perfil.nombre = a.nombre.toUpperCase();
   // comprobación con la leyenda (solo el año, sin el enero siguiente)
   const c = { trabajo: 0, descanso: 0, vacaciones: 0 };
@@ -788,6 +946,8 @@ async function importarAnual(file) {
 async function importarGrafico(file) {
   log('Leyendo gráfico ' + file.name + '…');
   const g = E.parseGrafico(await textoPdf(await abrirPdf(file), prog));
+  const rotas = Object.keys(g.tareas).filter(k => !tareaOk(g.tareas[k])); rotas.forEach(k => { delete g.tareas[k]; });
+  if (rotas.length) log(`Aviso: no he podido leer bien ${rotas.length} tarea${rotas.length > 1 ? 's' : ''} (${rotas.slice(0, 15).join(', ')}): no las incluyo.`);
   const n = Object.keys(g.tareas).length;
   if (!n || !g.vigor) { log('No he reconocido el gráfico (sin tareas o sin fecha de entrada en vigor).'); return; }
   g.avisos.forEach(a => log('Aviso: ' + a));
@@ -838,8 +998,8 @@ Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos lo
         const ok = /^\d\d:\d\d$/.test(fl.presentacion || '') && /^\d\d:\d\d$/.test(fl.finalizacion || '') && Array.isArray(fl.trayectos) && !JSON.stringify(fl.trayectos).includes('?');
         const ov = ok ? { pres: fl.presentacion, fin: fl.finalizacion, segs: fl.trayectos.map(x => ({ tipo: x.tipo, tren: String(x.tren || '').replace(/^V/, ''), orig: x.orig, dest: x.dest, dep: x.salida, arr: x.llegada })) } : null;
         const t = graficoPara(fl.fecha).tareas[String(fl.clave)];
-        const igual = ov && t && E.horasDe(t).join() === E.horasDe(ov).join();
-        todas.push({ fecha: fl.fecha, clave: String(fl.clave), nombre: String(fl.nombre), telefono: /^0*$/.test(String(fl.telefono || '')) ? '' : String(fl.telefono), ...(ov && !igual ? { ov } : {}) });
+        const igual = tareaOk(ov) && t && E.horasDe(t).join() === E.horasDe(ov).join();
+        todas.push({ fecha: String(fl.fecha), clave: String(fl.clave), nombre: String(fl.nombre), telefono: /^0*$/.test(String(fl.telefono || '')) ? '' : String(fl.telefono), ...(tareaOk(ov) && !igual ? { ov } : {}) });
       }
     } catch (e) {
       if (!intento && !(e && (e.code === 'not_granted'))) { await new Promise(r => setTimeout(r, 1500)); return leerPag(i, 1); }
@@ -853,7 +1013,15 @@ Además, en "todas" pon TODAS las filas asignadas de estas páginas (de todos lo
   if (vacias.length) log(`Ojo: no he sacado ninguna fila de la${vacias.length > 1 ? 's páginas' : ' página'} ${vacias.join(', ')}. Si faltan compañeros en Residencia, vuelve a cargar el semanal o pásamelo por el chat.`);
   const porDia = {}; for (const fl of todas) porDia[fl.fecha] = (porDia[fl.fecha] || 0) + 1;
   log('Filas leídas por día: ' + [...fechasVistas].sort().map(f => f.slice(8,10) + '/' + f.slice(5,7) + ' ' + (porDia[f] || 0)).join(' · '));
-  aplicarAsigna(encontrados, fechasVistas, 'el asigna');
+  // fechas imposibles o muy lejanas: mal leídas
+  const d0 = addDays(iso(new Date()), -45), d1 = addDays(iso(new Date()), 150), vale = f => FE.test(f) && f >= d0 && f <= d1;
+  for (const f of Object.keys(encontrados)) if (!vale(f)) { log(`Fecha rara en tu fila (${f}): no la uso.`); delete encontrados[f]; }
+  for (const f of [...fechasVistas]) if (!vale(f)) fechasVistas.delete(f);
+  for (let i = todas.length; i--;) if (!vale(todas[i].fecha)) todas.splice(i, 1);
+  await Copias.antes();
+  // si falta alguna página, no aparecer no quiere decir que estés librado
+  if (vacias.length) log('Como faltan páginas, no doy por librado ningún 7mil.');
+  aplicarAsigna(encontrados, vacias.length ? new Set() : fechasVistas, 'el asigna');
   guardarContactos(todas); guardarResidencia(todas);
   if (todas.length) publicarSemanal(file.name, [...fechasVistas].sort(), todas).catch(e => log('No se pudo dejar el semanal para los compañeros (' + (e && (e.code || e.message) || 'error') + ').'));
 }
@@ -866,10 +1034,10 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
     const rec = { ...prev, codigo: String(fl.clave), origen: 'asigna', origenDetalle: det, override: null, difiere: false };
     if (prev.milOrig && !/^[78]\d{3}$/.test(rec.codigo)) S.cambios.push({ fecha: f, de: prev.milOrig, a: rec.codigo, motivo: 'Pinchado en reserva (asigna)', ts: Date.now() });
     const t = graficoPara(f).tareas[rec.codigo];
-    if (t && fl.ov && fl.ov.pres && Array.isArray(fl.ov.segs)) {
+    if (t && tareaOk(fl.ov)) {
       const ov = { pres: fl.ov.pres, fin: fl.ov.fin, segs: fl.ov.segs.map(x => ({ nota: '', encender: false, ...x })), origen: 'asigna' };
       if (E.horasDe(t).join() !== E.horasDe(ov).join()) { rec.override = ov; rec.difiere = true; log(`${f} · ${rec.codigo}: el asigna no coincide con el gráfico; uso el asigna.`); }
-    } else if (t && Array.isArray(fl.trayectos) && fl.trayectos.length && !fl.trayectos.some(x => /\?/.test(JSON.stringify(x)))) {
+    } else if (t && Array.isArray(fl.trayectos) && fl.trayectos.length && !fl.trayectos.some(x => /\?/.test(JSON.stringify(x))) && tareaOk({ pres: fl.presentacion, fin: fl.finalizacion, segs: fl.trayectos.map(x => ({ tipo: x.tipo, orig: x.orig, dest: x.dest, dep: x.salida, arr: x.llegada })) })) {
       const ov = { pres: fl.presentacion, fin: fl.finalizacion, segs: fl.trayectos.map(x => ({ tipo: x.tipo, tren: String(x.tren||'').replace(/^V/,''), orig: x.orig, dest: x.dest, dep: x.salida, arr: x.llegada, nota: '', encender: false })), origen: 'asigna' };
       const a = E.horasDe(t).join(), b = E.horasDe(ov).join();
       if (a !== b) { rec.override = ov; rec.difiere = true; log(`${f} · ${rec.codigo}: el asigna no coincide con el gráfico; uso el asigna.`); }
@@ -893,9 +1061,9 @@ function aplicarAsigna(encontrados, fechasVistas, det) {
 let ultTap = 0;
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.v && t.parentElement.classList.contains('tabs')) {
+  if (t.dataset.v && t.closest('.tabs')) {
     if (t.dataset.v === vista) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tocar la pestaña en la que ya estás → arriba del todo
-    vista = t.dataset.v; render(); return;
+    vista = t.dataset.v; render(); window.scrollTo({ top: 0, behavior: 'instant' }); return; // cada pantalla empieza arriba
   }
   if (t.classList.contains('d') && t.dataset.f) {
     const f = t.dataset.f, now = Date.now();
@@ -922,7 +1090,7 @@ document.addEventListener('click', async e => {
   if (a === 'compartir') togglCompartir();
   if (a === 'borrag') { S.graficos = S.graficos.filter(g => !(g.vigor === t.dataset.v && resDe(g) === miRes())); revisarDifiere(); Store.guardar(['graficos', 'estado']); if (Store.puedeCompartir) publicarGraficos().catch(() => {}); render(); }
   if (a === 'bkdesc') descargarCopia();
-  if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. No se puede deshacer.</p>', () => { S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
+  if (a === 'borrar') { hoja('<h3>Borrar mis días</h3><p>Se borran todos los días, cambios y notas. Los gráficos se quedan. Si te arrepientes, puedes volver atrás en Datos, Copia de seguridad.</p>', () => { Copias.antes(); Store.vaciar = true; S.dias = {}; S.cambios = []; }); const ok = $('#sh-ok'); ok.textContent = 'Borrar todo'; ok.className = 'btn rojo'; }
 });
 $('#prev').onclick = () => nav(-1); $('#next').onclick = () => nav(1);
 function nav(d) {
@@ -965,9 +1133,11 @@ function marcarAhora() {
 setInterval(() => { if (vista === 'dia' && !document.hidden) marcarAhora(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && vista === 'dia') marcarAhora(); });
 /*EXPORT*/
-window.__T = { S, publicarSemanal, recibirSemanal, cifrarGrupo, descifrarGrupo, iniciarCuadros, subirCuadro, recibirCuadros, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
-/* diseño V1 (el de siempre) o V2 (casillas tipo ficha), en las dos apps (V1 por defecto) */
-const esV2 = () => S.perfil.diseno === 'v2';
+window.__T = { S, Ruta, E, recibirCuadros, publicarSemanal, publicarGraficos, recibirSemanal, recibirGraficos, Copias, fbToken, borrarCuadro, aplicarAsigna, guardarResidencia, setCodigo, tareaOk, limpiarGrafico, graficos, VERSION, dlgResidencia, cifrarGrupo, descifrarGrupo, iniciarCuadros, subirCuadro, eventoDe, icsTxt, eventosRango, resolver, statsAnio, avisosDD, importarMensualItems: null, Store, setVista: v => { vista = v; render(); }, setSel: f => { sel = f; const x = parseISO(f); mes = { y: x.getFullYear(), m: x.getMonth() }; render(); } };
+/* diseño V1 o V2 (casillas tipo ficha), en las dos apps, V1 por defecto. Desde el 28/12/2026 V1 es el pulido
+   (pulido.js y pulido.css), que se apoya en el V2. Con PULIDA a false, V1 vuelve a ser el de antes */
+const PULIDA = true;
+const esV2 = () => PULIDA || S.perfil.diseno === 'v2';
 function aplicarDiseno() {
   if (esV2()) document.documentElement.dataset.v2 = '1'; else delete document.documentElement.dataset.v2;
   try { localStorage.setItem('turnos-diseno', S.perfil.diseno || 'v1'); } catch {}
@@ -982,8 +1152,14 @@ function aplicarTema(t) {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'pastel' ? '#c9b9df' : '#3b1235';
   try { localStorage.setItem('turnos-tema', t || ''); } catch {}
 }
-try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
-Store.init().then(() => { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true); iniciarCuadros(); });
+try { aplicarTema(localStorage.getItem('turnos-tema') || ''); aplicarCristal(localStorage.getItem('turnos-cristal') !== '0'); if (PULIDA || localStorage.getItem('turnos-diseno') === 'v2') document.documentElement.dataset.v2 = '1'; } catch {}
+function alEntrar() { if (S.perfil.tema !== undefined) aplicarTema(S.perfil.tema); if (S.perfil.cristal !== undefined) aplicarCristal(S.perfil.cristal); aplicarDiseno(); render(); if (SOLO && S.perfil.grupo && miRes() === 'GIJON') recibirSemanal(true).catch(() => {}); iniciarCuadros(); }
+Store.init().catch(e => pantallaRota(e)).then(() => { try { alEntrar(); } catch (e) { pantallaRota(e); }
+  if (SOLO) { Copias.espejo(); setTimeout(() => Copias.diaria().catch(() => {}), 2000); }
+  // arranque bueno: esta versión se guarda como la de repuesto
+  if (SOLO && !window.__ARR.segura && navigator.serviceWorker) setTimeout(() => { if (!window.__ARR.fallos) navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage({ t: 'arranca', v: VERSION })).catch(() => {}); }, 1500);
+});
+window.__ARR.ok = true;
 }
 
 /* ---------- animaciones (v2.78, estilo B) ---------- */
