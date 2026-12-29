@@ -8,13 +8,16 @@ async function claveGrupo(pass, sal) {
 async function cifrarGrupo(obj, pass) {
   const sal = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const k = await claveGrupo(pass, sal);
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)));
-  return { v: 1, sal: b64(sal), iv: b64(iv), data: b64(data) };
+  let txt = new TextEncoder().encode(JSON.stringify(obj)), gz = false;
+  // v2.107.0: solo si no cabe en un documento (256 KiB, y en base64 crece un tercio) va comprimido; lo leen las apps desde esta versión
+  if (txt.length * 4 / 3 > LIM_DOC && typeof CompressionStream !== 'undefined') { txt = await flujo(txt, new CompressionStream('gzip')); gz = true; }
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, txt);
+  return { v: gz ? 2 : 1, ...(gz ? { gz: 1 } : {}), sal: b64(sal), iv: b64(iv), data: b64(data) };
 }
 async function descifrarGrupo(env, pass) {
   const k = await claveGrupo(pass, unb64(env.sal));
   const txt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, k, unb64(env.data));
-  return JSON.parse(new TextDecoder().decode(txt));
+  return JSON.parse(env.gz ? await deGz(new Uint8Array(txt)) : new TextDecoder().decode(txt));
 }
 const normNom = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const normMat = t => String(t || '').replace(/\D/g, '').replace(/^0+/, '');
@@ -30,11 +33,12 @@ async function recibirSemanal(silencioso) {
   catch (e) { return say('Todavía no hay ningún semanal publicado, o no hay conexión.'); }
   let pack;
   try { pack = await descifrarGrupo(env, S.perfil.grupo); }
-  catch { return say('La contraseña de grupo no es correcta. Si ha cambiado, pide la nueva en el grupo.'); }
+  catch { avisa('grupo', 'No puedo abrir los semanales: la contraseña de grupo ha cambiado o está mal. Pide la nueva en el grupo y ponla en Datos, Tu perfil.'); return say('La contraseña de grupo no es correcta. Si ha cambiado, pide la nueva en el grupo.'); }
+  avisa('grupo', ''); if (!esObj(pack)) return;
   const ng = recibirGraficos(pack.graficos);
   if (ng) { revisarDifiere(); Store.guardar(['graficos', 'estado']); log(`Gráfico de tareas nuevo recibido (${ng}).`); if (vista !== 'dat') render(); else renderDat(); }
   if (!S.perfil.nombre) return say('Pon tu nombre en el perfil, tal como sale en los asignas, para encontrar tu fila.');
-  const semanas = (pack.semanas || []).filter(w => w && w.id);
+  const semanas = (Array.isArray(pack.semanas) ? pack.semanas : []).filter(w => w && w.id && Array.isArray(w.filas || []));
   for (const w of [...semanas].sort((a, b) => (a.emitido || '') < (b.emitido || '') ? -1 : 1)) guardarResidencia(w.filas || []);
   Store.guardar();
   const vistos = new Set(S.semanalesVistos || []);
@@ -54,7 +58,7 @@ async function recibirSemanal(silencioso) {
   if (silencioso && total && vista !== 'dat') render();
 }
 /* publicar (versión de Claude): guarda la tabla cifrada en compartido/semanal; una tarea la copia a GitHub */
-async function publicarSemanal(nombre, fechas, filas) {
+async function publicarSemanal(nombre, fechas, filas, forzar) {
   // v2.79: ya no depende de canEdit (en el iPhone a veces dice que no y el semanal no se enviaba sin avisar);
   // si no hay permiso, la escritura falla y se avisa en el registro
   if (SOLO || !Store.db) return;
@@ -63,7 +67,8 @@ async function publicarSemanal(nombre, fechas, filas) {
   const fmt = f => f.split('-').reverse().slice(0, 2).join('/');
   const ref = Store.db.doc('compartido/semanal');
   let semanas = [];
-  try { const d = await ref.get(); if (d.exists && d.data().cifrado) semanas = (await descifrarGrupo(JSON.parse(d.data().cifrado), S.perfil.grupo)).semanas || []; } catch {}
+  try { const d = await ref.get(); if (d.exists && d.data().cifrado) semanas = (await descifrarGrupo(JSON.parse(d.data().cifrado), S.perfil.grupo)).semanas || []; }
+  catch (e) { if (!forzar) throw new Error('no he podido leer lo que ya tenían los compañeros y no quiero pisarlo; prueba otra vez o usa "Reenviar semanal a compañeros"'); }
   semanas = semanas.filter(w => w.id !== id);
   semanas.push({ id, titulo: fechas.length ? `del ${fmt(fechas[0])} al ${fmt(fechas[fechas.length - 1])}` : nombre, emitido: new Date().toISOString(), fechas, filas });
   // v2.87: solo semanas que acaban hace menos de 15 días (el documento tiene un límite de 256 KB)
@@ -88,8 +93,8 @@ async function publicarGraficos() {
 }
 function recibirGraficos(lista) {
   let n = 0;
-  for (const g of lista || []) {
-    if (!g || !g.vigor || !g.tareas) continue;
+  for (const g0 of Array.isArray(lista) ? lista : []) {
+    const g = limpiarGrafico(g0); if (!g) continue;
     const i = S.graficos.findIndex(x => x.vigor === g.vigor && resDe(x) === resDe(g));
     const nuevo = { ...g, compartido: true };
     if (i >= 0) { if (JSON.stringify(S.graficos[i].tareas) === JSON.stringify(g.tareas)) continue; S.graficos[i] = nuevo; }
@@ -106,12 +111,12 @@ async function reenviarSemanal() {
   if (!fechas.length) return log('No hay semanales recientes que reenviar.');
   const filas = [];
   for (const f of fechas) for (const [c, n, ov] of R[f]) filas.push({ fecha: f, clave: c, nombre: n, telefono: (C[normNom(n)] || {}).telefono || '', ...(ov ? { ov } : {}) });
-  await publicarSemanal('reenvío', fechas, filas);
+  await publicarSemanal('reenvío', fechas, filas, true);
 }
 /* teléfonos de compañeros: salen junto al nombre en los asignas */
 function guardarContactos(filas) {
   const C = S.contactos || {};
-  for (const fl of filas) { const k = normNom(fl.nombre), t = String(fl.telefono || '').replace(/\D/g, ''); if (k && t && !/^0+$/.test(t)) C[k] = { nombre: fl.nombre, telefono: t, visto: fl.fecha || '' }; }
+  for (const fl of filas) { if (!fl) continue; const k = normNom(fl.nombre), t = String(fl.telefono || '').replace(/\D/g, ''); if (k && t && !/^0+$/.test(t)) C[k] = { nombre: fl.nombre, telefono: t, visto: fl.fecha || '' }; }
   S.contactos = C;
 }
 let contQ = '';
@@ -134,7 +139,7 @@ document.addEventListener('input', e => {
 /* residencia: turno de cada compañero por día, sacado de los asignas */
 function guardarResidencia(filas) {
   const R = S.residencia || {}, nuevo = {};
-  for (const fl of filas) if (fl && fl.fecha && fl.clave && fl.nombre) (nuevo[fl.fecha] = nuevo[fl.fecha] || []).push(fl.ov && fl.ov.pres ? [String(fl.clave), String(fl.nombre), fl.ov] : [String(fl.clave), String(fl.nombre)]);
+  for (const fl of filas) if (fl && FE.test(fl.fecha) && fl.clave && fl.nombre) (nuevo[fl.fecha] = nuevo[fl.fecha] || []).push(tareaOk(fl.ov) ? [String(fl.clave), String(fl.nombre), fl.ov] : [String(fl.clave), String(fl.nombre)]);
   Object.assign(R, nuevo);
   const lim = addDays(iso(new Date()), -40);
   for (const f of Object.keys(R)) if (f < lim) delete R[f];
@@ -142,7 +147,7 @@ function guardarResidencia(filas) {
 }
 /* el asigna manda: si trae el horario de una clave ese día, se usa en vez del gráfico */
 function ovAsigna(clave, fecha) {
-  const r = ((S.residencia || {})[fecha] || []).find(x => x[0] === clave && x[2] && x[2].pres);
+  const r = ((S.residencia || {})[fecha] || []).find(x => x[0] === clave && tareaOk(x[2]));
   return r ? r[2] : null;
 }
 function tareaRes(clave, fecha) {
@@ -195,11 +200,11 @@ function evaluarCambio(clave, nombre, fecha) {
 function dlgResidencia() {
   if (miRes() !== 'GIJON' && !(S.cuadros || []).length) { $('#sh-in').innerHTML = `<h3>Residencia</h3><p class="note">De momento la app solo tiene los semanales de Gijón. Los de ${esc(resNom())} llegarán más adelante.</p><div class="acts"><button class="btn p" id="sh-no">Cerrar</button></div>`; $('#sheet').classList.add('on'); $('#sh-no').onclick = () => $('#sheet').classList.remove('on'); return; }
   const FD = filasDia(sel), L = FD.filas, yo = normNom(S.perfil.nombre);
-  const filas = L.map(([c, n, , de]) => ({ c, n, cu: de === 'cuadro', h: horarioClave(c, sel), yo: yo && normNom(n) === yo }))
+  const filas = L.map(([c, n, , de]) => ({ c, n, cu: de === 'cuadro' || de === 'dup', dup: de === 'dup', h: horarioClave(c, sel), yo: yo && normNom(n) === yo }))
     .sort((a, b) => (a.h ? a.h.ini : '99') < (b.h ? b.h.ini : '99') ? -1 : (a.h ? a.h.ini : '99') > (b.h ? b.h.ini : '99') ? 1 : a.c.localeCompare(b.c));
   for (const x of filas) if (!x.yo && x.h) x.ev = evaluarCambio(x.c, x.n, sel);
   const body = filas.length
-    ? `<ul class="resl">${filas.map((x, k) => `<li class="${x.yo ? 'yo' : x.ev ? 'c-' + x.ev.nivel : ''}"${x.yo || !x.h ? '' : ` data-k="${k}"`}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}${x.cu ? ' <i class="cu">cuadro</i>' : ''}</span></li>`).join('')}</ul>
+    ? `<ul class="resl">${filas.map((x, k) => `<li class="${x.yo ? 'yo' : x.ev ? 'c-' + x.ev.nivel : ''}"${x.yo || !x.h ? '' : ` data-k="${k}"`}><b>${esc(x.c)}</b><span class="hr">${x.h ? esc(x.h.ini) + '–' + esc(x.h.fin) : ''}</span><span class="nm">${esc(x.n)}${x.cu ? ` <i class="cu">${x.dup ? 'hay dos cuadros con este nombre' : 'cuadro'}</i>` : ''}</span></li>`).join('')}</ul>
       <p class="note resleg"><i class="c-ok"></i>Cambio posible <i class="c-mer"></i>Merma (12–14 h) <i class="c-no"></i>No da 12 h</p>
       <p class="note">Toca un compañero para ver su turno. Cuenta tu descanso y el suyo, antes y después.${filas.some(x => x.cu) ? ' «cuadro»: sale de su cuadro compartido, no del asigna.' : ''}</p>`
     : `<p class="note">No hay asigna de este día. Aparece cuando se carga el semanal o el de puente que lo incluye${(S.cuadros || []).length ? ', o cuando algún compañero comparte su cuadro' : ''}.</p>`;

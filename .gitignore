@@ -1,5 +1,9 @@
 index.html
 solo/
 node_modules/
-horario821.json
 horario-trenes.json
+telefonos.json
+*.bak
+e2e*
+mk-*
+horario821.json

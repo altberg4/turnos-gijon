@@ -49,7 +49,21 @@ const Ruta = (() => {
      - De viajero o en taxi, igual: se cuenta con que te esperan.
      - Un retraso apuntado con el tren ya en marcha no cambia la hora a la que salió ([min, 1, venía] = apuntado antes de salir;
        si luego cambia lo que venía de antes, deja de valer y se vuelve a calcular).
+     - {r, j} = sales con r minutos de retraso de la estación j del tramo. Un número suelto es el retraso con el que llegas al final.
+     - Si vas tarde, las paradas largas se recortan hasta 1 min y el retraso baja con ellas (24/12/2026).
      - El retraso apuntado a mano en un tren (también 0, "Poner en hora") manda sobre el que venga de antes. */
+  const PARADA = 1;   // minutos que se para como mucho cuando se va tarde
+  // retraso al llegar (a) y al salir (d) de cada estación, sabiendo el de salida en la estación j (en la última, el de llegada)
+  function perfil(D, r, j) {
+    const F = D.length - 1, a = Array(F + 1).fill(r), d = a.slice(), rec = k => k === F || !k ? 0 : Math.max(0, D[k].sal - D[k].lle - PARADA);
+    if (r <= 0) return { a, d };
+    for (let k = j + 1; k <= F; k++) { a[k] = d[k - 1]; d[k] = Math.max(0, a[k] - rec(k)); }
+    for (let k = j; k > 0; k--) { a[k] = d[k] + rec(k); d[k - 1] = a[k]; }
+    a[0] = d[0];
+    return { a, d };
+  }
+  // lo apuntado (número, [min, 1, venía] o {r, j}) como retraso y estación; F = última estación
+  const lee = (m, F) => m == null ? [0, 0] : Array.isArray(m) ? [m[0], 0] : typeof m === 'object' ? [m.r, Math.min(m.j, F)] : [m, F];
   const clave = (s, i) => i + ' ' + s.tren + ' ' + s.orig;
   // van con el día (S.dias[f].ret), así se guardan en la cuenta como lo demás; los de un tren abierto suelto no se guardan
   const sueltos = {};
@@ -74,8 +88,11 @@ const Ruta = (() => {
       if (ant) {
         x.her = Math.max(0, ant.fin + (x.refr ? E.MIN_REFRIGERIO : 0) - a);
       }
-      let m = M[k]; if (Array.isArray(m) && m[2] !== x.her) m = null; const antes = Array.isArray(m); x.man = antes ? m[0] : m; x.ret = x.man ?? x.her; x.sale = a + (antes ? x.ret : x.her); x.fin = s.tipo === 'SC' ? b : b + x.ret;
-      if (x.refr && ant.ret > 0 && x.sale - ant.fin < E.MIN_REFRIGERIO) avisos.push(`El refrigerio se queda en ${E.dur(Math.max(0, x.sale - ant.fin))} (mínimo 0:45).`);
+      let m = M[k]; if (Array.isArray(m) && m[2] !== x.her) m = null; const antes = Array.isArray(m); 
+      const R = s.tren && (m != null || x.her) ? tramo(s.tren, s.orig, s.dest, s.dep, s.arr) : null, F = R ? R.length - 1 : 0;
+      x.man = m == null ? null : lee(m, F)[0]; [x.ret, x.j] = m == null ? [x.her, 0] : lee(m, F);
+      x.sale = a + (antes ? x.ret : x.her); x.fin = s.tipo === 'SC' ? b : b + (R ? perfil(R, x.ret, x.j).a[F] : x.ret);
+      if (x.refr && ant.fin > ant.b && x.sale - ant.fin < E.MIN_REFRIGERIO) avisos.push(`El refrigerio se queda en ${E.dur(Math.max(0, x.sale - ant.fin))} (mínimo 0:45).`);
       L.push(x); ant = x;
     });
     // conducción continuada con las horas reales: la corta la primera parada de 45 min o más
@@ -84,7 +101,7 @@ const Ruta = (() => {
       for (const x of L) {
         if (previa && cond && x.sale - previa.fin >= E.MIN_REFRIGERIO) break;
         if (x.s.tipo === 'T') cond = true;
-        if (cond && (x.s.tipo === 'T' || (x.s.tipo === 'AC' && previa && previa.s.tipo !== 'V')) && x.fin > lim) { if (x.b <= lim || x.ret > 0) avisos.push(`Te pasas de las 5:30 de conducción continuada a las ${E.fmt(lim)}${x.s.tipo === 'T' ? ', en el ' + x.s.tren : ''}.`); break; }
+        if (cond && (x.s.tipo === 'T' || (x.s.tipo === 'AC' && previa && previa.s.tipo !== 'V')) && x.fin > lim) { if (x.b <= lim || x.fin > x.b) avisos.push(`Te pasas de las 5:30 de conducción continuada a las ${E.fmt(lim)}${x.s.tipo === 'T' ? ', en el ' + x.s.tren : ''}.`); break; }
         previa = x;
       }
     }
@@ -103,11 +120,14 @@ const Ruta = (() => {
   // lo que se ve en la lista de la vista Día
   function enDia(f) {
     const T = turno(f); if (!T || !T.L.some(x => x.ret || x.her)) return null;
-    return { avisos: T.avisos, seg: T.L.map(x => !x.ret ? (x.her ? `Puesto en hora (venía ${espera(x.her)} tarde)` : '') : x.man != null
-      ? `${espera(Math.abs(x.ret))} de ${x.ret > 0 ? 'retraso' : 'adelanto'} · llega a las ${E.fmt(x.fin)}` : `Sale a las ${E.fmt(x.sale)}, ${espera(x.ret)} tarde`) };
+    // horas reales en minutos desde la presentación: con ellas se va apagando el turno, y no con las previstas
+    const base = E.toMin(T.t.pres), hasta = T.o.rec.finReal ? null : T.fin - base;
+    return { real: T.L.map(x => [x.sale - base, x.fin - base]), hasta, tarde: hasta !== null && T.fin !== T.finPrev ? E.fmt(T.fin) : '',
+      avisos: T.avisos, seg: T.L.map(x => !x.ret ? (x.her ? `Puesto en hora (venía ${espera(x.her)} tarde)` : '') : x.man != null
+      ? (x.fin === x.b ? 'Llega a su hora' : `${espera(Math.abs(x.fin - x.b))} de ${x.fin > x.b ? 'retraso' : 'adelanto'} · llega a las ${E.fmt(x.fin)}`) : `Sale a las ${E.fmt(x.sale)}, ${espera(x.ret)} tarde`) };
   }
 
-  let D = [], R = [], F0 = '', IX = -1, KS = '', dia0 = 0, todas = false, ret = 0, mov = false, ult = -1, reloj = 0, foco = null, y0 = null, ptrY = 0, raf = 0, sig = 0, cierre = 0, vivoAnt = null;
+  let D = [], R = [], F0 = '', IX = -1, KS = '', dia0 = 0, todas = false, ret = 0, ref = 0, marca = null, mov = false, ult = -1, reloj = 0, foco = null, y0 = null, ptrY = 0, raf = 0, sig = 0, cierre = 0, vivoAnt = null;
   const el = document.createElement('div');
   el.className = 'ruta'; el.hidden = true; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
   document.body.appendChild(el);
@@ -118,9 +138,19 @@ const Ruta = (() => {
   const cy = i => { const l = q('ul').children[D.indexOf(R[i])]; return l.offsetTop + l.offsetHeight / 2; };
   const vivo = () => { const n = ahora(); return n >= 0 && n <= D[D.length - 1].lle + Math.max(0, ret) + 120; };
   const heredado = () => { const T = IX >= 0 ? turno(F0, { [KS]: null }) : null; return T ? T.L[IX].her : 0; };
-  const leer = () => { if (IX >= 0) return turno(F0).L[IX].ret; const m = manuales(F0)[KS]; return Array.isArray(m) ? m[0] : m ?? 0; };
+  const leer = () => { if (IX >= 0) { const x = turno(F0).L[IX]; return [x.ret, x.j]; } return lee(manuales(F0)[KS], D.length - 1); };
+  // hora real de llegada (lr) y de salida (sr) en cada estación, saliendo de D[ref] con ret minutos
+  const calcula = () => { const P = perfil(D, ret, ref); D.forEach((x, k) => { x.a = P.a[k]; x.d = P.d[k]; x.lr = x.lle + x.a; x.sr = x.sal + x.d; }); reparte(); };
+  /* Hay estaciones seguidas con el mismo minuto (Candás y Candás-Apeadero, 23:30): para saber por dónde vas se separan medio minuto.
+     lv y sv son esas horas de llegada y salida; las que se escriben siguen siendo lr y sr. La estación que acabas de marcar cuenta
+     desde el momento justo en que la marcaste (marca), así el botón se queda en ella y no salta a la siguiente. */
+  const reparte = () => D.forEach((x, k) => {
+    const p = D[k - 1]; x.lv = p ? Math.max(x.lr, p.sv + (x.lr - p.sr < 1 ? .5 : 0)) : x.lr; x.sv = Math.max(x.sr, x.lv);
+    if (k === ref && marca !== null && Math.floor(marca) === x.sr) { x.lv = Math.min(x.lv, marca); x.sv = marca; }
+  });
+  const donde = (L, t) => { let i = 0; L.forEach((x, j) => { if (x.lv <= t) i = j; }); return i; };   // última estación a la que ya has llegado
   // antes de la hora de salida, el retraso es de salida; después, es de camino
-  const valor = () => { const h = heredado(); return ret === h ? null : ahora() < D[0].sal + h ? [ret, 1, h] : ret; };
+  const valor = () => { const h = heredado(); return ret === h && (!ref || !ret) ? null : !ref && ahora() < D[0].sal + h ? [ret, 1, h] : ret ? { r: ret, j: ref } : 0; };
   const apuntar = () => apunta(F0, KS, valor());
 
   function abrir(b) {
@@ -129,17 +159,17 @@ const Ruta = (() => {
     const tur = IX >= 0 ? turno(f) : null; if (!tur || !tur.L[IX] || tur.L[IX].s.tren !== ruta) IX = -1;
     KS = IX >= 0 ? tur.L[IX].k : ['suelto', f, ruta, o].join(' ');
     if (IX >= 0 && D[0].hora < E.toMin(tur.t.pres) - 60) D = D.map(x => ({ ...x, hora: x.hora + 1440, lle: x.lle + 1440, sal: x.sal + 1440 }));   // trenes de después de medianoche
-     dia0 = parseISO(f).setHours(0, 0, 0, 0); ret = leer(); mov = false; vivoAnt = null; foco = b; clearTimeout(cierre); el.classList.remove('sale'); el.classList.add('quieto');
+     dia0 = parseISO(f).setHours(0, 0, 0, 0); [ret, ref] = leer(); marca = null; mov = false; vivoAnt = null; foco = b; clearTimeout(cierre); el.classList.remove('sale'); el.classList.add('quieto');
     el.style.setProperty('--ln', COLOR[l]); el.setAttribute('aria-label', 'Hoja de ruta del tren ' + ruta);
     el.innerHTML = `<div class="rin"><div class="rcab"><button class="rcer" aria-label="Volver">‹</button><h2>${esc(ruta)}</h2><span>${esc(E.ST_NAME[o] || D[0].n)} → ${esc(E.ST_NAME[d] || D[D.length - 1].n)}</span><b class="rrel"></b></div>
       <div class="rsel"><i></i><button data-t="0">Solo paradas</button><button data-t="1">Todas las estaciones</button></div>
       <div class="rpx"><div><small></small><b></b></div><div><small></small><b></b></div><div class="rpar"><small>Paradas</small><b></b></div><span class="rfal"></span></div>
       <div class="rest"><span class="rret" aria-live="polite"></span><button class="rhora">Poner en hora</button><span class="rley"></span></div><div class="rcon"></div>
-      <div class="rscr"><div class="rzona"><ul>${D.map(x => `<li class="${x.extremo ? 'fin' : x.para ? '' : 'no'}"><span class="h"></span><span class="r"></span><span class="n">${esc(x.n)}${!x.extremo && x.c > 0 ? ` <em>${x.c} min</em>` : ''}${x.tec ? ` <em>técnica ${x.tec} min</em>` : ''}</span><span class="o"></span></li>`).join('')}</ul><div class="ryo"></div>
+      <div class="rscr"><div class="rzona"><ul>${D.map(x => `<li class="${x.extremo ? 'fin' : x.para ? '' : 'no'}"><span class="h"></span><span class="r"></span><span class="n">${esc(x.n)}${!x.extremo && x.c > 0 ? ` <em data-c>${x.c} min</em>` : ''}${x.tec ? ` <em data-tec>técnica ${x.tec} min</em>` : ''}</span><span class="o"></span></li>`).join('')}</ul><div class="ryo"></div>
         <div class="rrail" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Por dónde vas"><i class="rasa"></i></div><div class="rglo"></div></div></div></div>`;
     q('.rcer').onclick = cerrar;
     el.querySelectorAll('[data-t]').forEach(x => x.onclick = () => { const t = x.dataset.t === '1'; if (t === todas) return; todas = t; pinta(); sigue(); });
-    q('.rhora').onclick = () => { ret = ret ? 0 : heredado(); apuntar(); pinta(); centra(true); };
+    q('.rhora').onclick = () => { ret = ret ? 0 : heredado(); ref = 0; marca = null; apuntar(); pinta(); centra(true); };
     q('.rcon').addEventListener('click', e => { if (e.target.closest('.rgua')) guardaLlegada(); });
     const s = q('.rrail');
     s.addEventListener('pointerdown', e => { s.setPointerCapture(e.pointerId); ult = -1; mov = true; s.classList.add('mov'); ptrY = e.clientY;
@@ -148,7 +178,7 @@ const Ruta = (() => {
     s.addEventListener('pointermove', e => { if (!mov) return; ptrY = e.clientY; if (y0 !== null) { if (Math.abs(ptrY - y0) < 5) return; y0 = null; arrastra(); } mueve(); });
     const fin = () => { if (!mov) return; mov = false; cancelAnimationFrame(raf); s.classList.remove('mov'); if (y0 === null) apuntar(); y0 = null; pinta(); };
     s.addEventListener('pointerup', fin); s.addEventListener('pointercancel', fin);
-    s.addEventListener('keydown', e => { const p = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!p) return; e.preventDefault(); pon(Math.max(0, Math.min(R.length - 1, pinta() + p))); apuntar(); pinta(); });
+    s.addEventListener('keydown', e => { const p = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!p) return; e.preventDefault(); e.stopPropagation(); pon(Math.max(0, Math.min(R.length - 1, pinta() + p))); apuntar(); pinta(); });
     el.hidden = false; document.documentElement.classList.add('conruta');
     pinta(); centra(); el.focus({ preventScroll: true }); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('quieto')));
     clearInterval(reloj); reloj = setInterval(() => { if (!mov && !document.hidden) pinta(); }, 5000);
@@ -160,28 +190,31 @@ const Ruta = (() => {
     document.documentElement.classList.remove('conruta'); if (vista === 'dia') renderDia(); if (foco && foco.isConnected) foco.focus({ preventScroll: true });
   }
   function pinta() {
-    const now = ahora(), p = now - ret, v = vivo(), F = D.length - 1; R = D.filter(x => todas || x.para);
-    if (v !== vivoAnt) { vivoAnt = v; el.classList.toggle('fijo', !v); if (!v) ret = 0; }
+    const now = ahora(), v = vivo(), F = D.length - 1; R = D.filter(x => todas || x.para);
+    if (v !== vivoAnt) { vivoAnt = v; el.classList.toggle('fijo', !v); if (!v) ret = ref = 0; }
+    calcula();
     el.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.t === '1') === todas));
     q('.rrel').textContent = v ? E.fmt(Math.floor(now)) : '';
-    let i = 0; if (v) R.forEach((x, j) => { if (x.lle <= p) i = j; });   // última estación a la que ya has llegado
-    const parado = p < R[i].sal || i === R.length - 1;
+    const i = v ? donde(R, now) : 0, va = v ? D[donde(D, now)].d : 0;   // va = el retraso que llevas ahora
+    const ki = D.indexOf(R[i]), parado = now < R[i].sv || i === R.length - 1;
     el.classList.toggle('todas', todas); q('.rzona').style.maxHeight = R.length * 64 + 'px'; q('.rzona').style.minHeight = R.reduce((a, x) => a + (!todas ? 34 : x.para ? 32 : 24), 0) + 'px';
     [...q('ul').children].forEach((li, k) => {
-      const x = D[k], pas = v && (x.sal < R[i].sal || (x === R[i] && !parado) || (!R.includes(x) && x.sal <= p));
+      const x = D[k], pas = v && (k < ki || (k === ki && !parado) || (!R.includes(x) && x.sv <= now)), h = pas ? x.hora : Math.min(x.hora + x.a, x.sr), c = pas ? Math.max(0, x.c) : Math.min(Math.max(0, x.c), x.sr - x.lr);
       li.classList.toggle('ps', pas); li.classList.toggle('oc', !todas && !x.para); li.setAttribute('aria-hidden', !todas && !x.para);
-      pon1(li.children[0], E.fmt(x.hora + (pas ? 0 : ret))); pon1(li.children[3], !pas && ret ? E.fmt(x.hora) : '');
+      pon1(li.children[0], E.fmt(h)); pon1(li.children[3], h !== x.hora ? E.fmt(x.hora) : '');
+      const ec = li.querySelector('[data-c]'), et = li.querySelector('[data-tec]'), tt = pas ? x.tec : x.sr - x.lr - c;
+      if (ec) pon1(ec, c ? c + ' min' : ''); if (et) pon1(et, tt ? `técnica ${tt} min` : '');
     });
     const c = q('.rpx').children, tarj = (a1, a2, b1, b2) => { pon1(c[0].children[0], a1); pon1(c[0].children[1], a2); pon1(c[1].children[0], b1); pon1(c[1].children[1], b2); };
     if (!v) { tarj('Sale a las', E.fmt(D[0].hora), 'Llega a las', E.fmt(D[F].hora)); pon1(c[2].children[1], String(D.filter(x => !x.extremo && x.c !== 0).length)); c[3].hidden = true; return 0; }
-    const nx = D.find(x => x.para && x.lle > p); c[3].hidden = !nx;
-    if (nx) { tarj(nx === D[0] ? 'Sales de' : 'Próxima parada', nx.n, nx === D[0] ? 'a las' : 'llegas a las', E.fmt(nx.lle + ret)); pon1(c[3], espera(Math.max(0, Math.ceil(nx.lle + ret - now)))); }
-    else tarj('Final del trayecto', D[F].n, 'a las', E.fmt(D[F].hora + ret));
-    q('.rret').textContent = ret > 0 ? espera(ret) + ' de retraso' : ret < 0 ? espera(-ret) + ' de adelanto' : 'En hora';
-    q('.rret').classList.toggle('tarde', ret > 0); { const h = ret ? 0 : heredado(); q('.rhora').hidden = !ret && !h; q('.rhora').textContent = h ? `Volver a +${espera(h)}` : 'Poner en hora'; } q('.rley').textContent = ret ? 'Ajustar' : 'Desliza para ajustar';
+    const nx = D.find(x => x.para && x.lv > now); c[3].hidden = !nx;
+    if (nx) { tarj(nx === D[0] ? 'Sales de' : 'Próxima parada', nx.n, nx === D[0] ? 'a las' : 'llegas a las', E.fmt(nx.lr)); pon1(c[3], espera(Math.max(0, Math.ceil(nx.lv - now)))); }
+    else tarj('Final del trayecto', D[F].n, 'a las', E.fmt(D[F].lr));
+    q('.rret').textContent = va > 0 ? espera(va) + ' de retraso' : va < 0 ? espera(-va) + ' de adelanto' : 'En hora';
+    q('.rret').classList.toggle('tarde', va > 0); { const h = ret ? 0 : heredado(); q('.rhora').hidden = !va && !h; q('.rhora').textContent = h ? `Volver a +${espera(h)}` : 'Poner en hora'; } q('.rley').textContent = ret ? 'Ajustar' : 'Desliza para ajustar';
     const s = q('.rrail'); s.setAttribute('aria-valuemin', 0); s.setAttribute('aria-valuemax', R.length - 1); s.setAttribute('aria-valuenow', i); s.setAttribute('aria-valuetext', R[i].n + ', ' + q('.rret').textContent);
     efectos();
-    coloca(i, p, parado);   // al final, con todo ya escrito y medido
+    coloca(i, now, parado);   // al final, con todo ya escrito y medido
     return i;
   }
   // qué le pasa al resto del turno con este retraso
@@ -191,7 +224,7 @@ const Ruta = (() => {
     const T = IX >= 0 ? turno(F0, { [KS]: valor() }) : null, r = T && T.o.rec;
     if (T) {
       const x = T.L[IX], sg = T.L[IX + 1], L = [], p = (t, c) => L.push(`<p${c ? ` class="${c}"` : ''}>${t}</p>`);
-      if (ret && ret === x.her && IX) p(`Sales tarde por el retraso del ${esc(T.L[IX - 1].s.tren)}.`);
+      if (ret && !ref && ret === x.her && IX) p(`Sales tarde por el retraso del ${esc(T.L[IX - 1].s.tren)}.`);
       if (sg && ret > 0) p(sg.ret > 0 ? `${esc(nombre(sg.s))} saldrá a las <b>${E.fmt(sg.sale)}</b>, ${espera(sg.ret)} tarde${sg.refr && sg.man == null ? ', para respetar los 45 min de refrigerio' : ''}.` : `${esc(nombre(sg.s))} sale a su hora.`);
       if (ret || x.her) T.avisos.forEach(a => p(esc(a), 'bad'));
       const ult = IX === T.L.length - 1, guardada = ult && r.llegadaReal === E.fmt(T.llega);
@@ -218,8 +251,8 @@ const Ruta = (() => {
     if (n.textContent === t) return; const habia = n.textContent; n.textContent = t;
     if (habia && !suave.matches && !el.classList.contains('quieto')) n.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
   }
-  function coloca(i, p, parado) {
-    let y = cy(i); if (!parado) y += (cy(i + 1) - y) * Math.min(1, (p - R[i].sal) / Math.max(R[i + 1].lle - R[i].sal, .5));
+  function coloca(i, t, parado) {
+    let y = cy(i); if (!parado) y += (cy(i + 1) - y) * Math.min(1, (t - R[i].sv) / Math.max(R[i + 1].lv - R[i].sv, .5));
     q('.ryo').style.top = y + 'px'; if (!mov) q('.rasa').style.top = y + 'px';
   }
   // que se vea por dónde vas al abrir o cambiar de vista
@@ -229,16 +262,16 @@ const Ruta = (() => {
     cancelAnimationFrame(sig); el.classList.add('sigue'); const t0 = performance.now();
     const paso = () => {
       if (el.hidden || !q('ul')) return;
-      if (vivo() && !mov) { const p = ahora() - ret; let i = 0; R.forEach((x, j) => { if (x.lle <= p) i = j; }); coloca(i, p, p < R[i].sal || i === R.length - 1); centra(); }
+      if (vivo() && !mov) { const t = ahora(), i = donde(R, t); coloca(i, t, t < R[i].sv || i === R.length - 1); centra(); }
       if (performance.now() - t0 < 420) sig = requestAnimationFrame(paso); else el.classList.remove('sigue');
     }; paso();
   }
-  // estás llegando a la estación j ahora mismo
+  // sales de la estación j ahora mismo (en la última, llegas): el resto se calcula desde aquí
   function pon(j) {
-    ret = Math.floor(ahora()) - R[j].lle; if (!j) ret = Math.max(ret, heredado());   // en el origen, como mucho sales con lo que traes
+    const fin = j === R.length - 1; ref = D.indexOf(R[j]); marca = ahora(); ret = Math.floor(marca) - (fin ? R[j].lle : R[j].sal); if (!j) ret = Math.max(ret, heredado());   // en el origen, como mucho sales con lo que traes
     pinta();
     q('.rasa').style.top = q('.rglo').style.top = cy(j) + 'px';
-    q('.rglo').textContent = R[j].n + ' · ' + (ret > 0 ? '+' + espera(ret) : ret < 0 ? '−' + espera(-ret) : 'en hora');
+    q('.rglo').textContent = (fin ? 'Llegas a ' : 'Sales de ') + R[j].n + ' · ' + (ret > 0 ? '+' + espera(ret) : ret < 0 ? '−' + espera(-ret) : 'en hora');
   }
   function mueve() {
     const y = ptrY - q('.rzona').getBoundingClientRect().top; let j = 0, m = 1e9;
@@ -253,7 +286,7 @@ const Ruta = (() => {
     raf = requestAnimationFrame(arrastra);
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-ruta]'); if (b) abrir(b); });
-  document.addEventListener('keydown', e => { if (el.hidden) return; if (e.key === 'Escape') cerrar(); if (e.key !== 'Tab') e.stopPropagation(); }, true);
+  document.addEventListener('keydown', e => { if (el.hidden) return; if (e.key === 'Escape') cerrar(); if (e.key !== 'Tab' && !e.target.closest('.rrail')) e.stopPropagation(); }, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !el.hidden && !mov) pinta(); });
   addEventListener('resize', () => { if (!el.hidden && !mov) pinta(); });
   return { boton, tramo, turno, enDia, abrir, cerrar, sincronizar, trenes: () => Object.keys(H.trenes) };
